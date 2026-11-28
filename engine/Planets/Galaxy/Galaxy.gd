@@ -2,7 +2,6 @@ extends "res://Planets/Planet.gd"
 
 func set_pixels(amount):
 	$Galaxy.material.set_shader_parameter("pixels", amount)
-	$Galaxy.size = Vector2(amount, amount) 
 
 func set_light(_pos):
 	pass

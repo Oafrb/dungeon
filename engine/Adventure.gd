@@ -1,7 +1,6 @@
 extends Control
 
 const PIXELS := 100.0
-const VIEWPORT_SIZE := 512.0
 const PLANETS := {
 	"ocean": preload("res://Planets/Rivers/Rivers.tscn"),
 	"dry": preload("res://Planets/DryTerran/DryTerran.tscn"),
@@ -50,9 +49,13 @@ const QUESTIONS := [
 var question_index := -1
 var world_index := 0
 var current_planet: Control
+var current_planet_extent := 1.0
+var planet_viewport: SubViewport
+var last_layout_size := Vector2.ZERO
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
+var input_row: Control
 var free_text: LineEdit
 var input_display: Label
 var input_cursor_visible := true
@@ -63,6 +66,7 @@ var world_history: Array[String] = []
 func _ready() -> void:
 	font = load("res://QuinqueFive.ttf")
 	_build_interface()
+	_update_planet_viewport()
 	_show_start()
 	_set_planet("ocean", 20261128)
 
@@ -77,18 +81,18 @@ func _build_interface() -> void:
 	planet_view.name = "PlanetView"
 	planet_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	planet_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	planet_view.stretch = true
+	planet_view.stretch = false
 	add_child(planet_view)
-	var viewport := SubViewport.new()
-	viewport.name = "PlanetViewport"
-	viewport.size = Vector2i(512, 512)
-	viewport.transparent_bg = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	planet_view.add_child(viewport)
+	planet_viewport = SubViewport.new()
+	planet_viewport.name = "PlanetViewport"
+	planet_viewport.size = Vector2i(512, 512)
+	planet_viewport.transparent_bg = true
+	planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	planet_view.add_child(planet_viewport)
 	var planet_holder := Control.new()
 	planet_holder.name = "PlanetHolder"
 	planet_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	viewport.add_child(planet_holder)
+	planet_viewport.add_child(planet_holder)
 
 	var safe_area := MarginContainer.new()
 	safe_area.name = "SafeArea"
@@ -101,19 +105,27 @@ func _build_interface() -> void:
 	safe_area.add_theme_constant_override("margin_bottom", 12)
 	add_child(safe_area)
 	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_END
-	column.add_theme_constant_override("separation", 5)
+	column.alignment = BoxContainer.ALIGNMENT_BEGIN
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 4)
 	safe_area.add_child(column)
-	story_label = _label(13, Color("#f2f8ff"))
+	story_label = _label(11, Color("#f2f8ff"))
+	story_label.custom_minimum_size = Vector2(0, 36)
+	story_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story_label.max_lines_visible = 2
+	story_label.clip_text = true
+	story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	column.add_child(story_label)
 	choices = VBoxContainer.new()
-	choices.add_theme_constant_override("separation", 2)
+	choices.custom_minimum_size = Vector2(0, 139)
+	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choices.add_theme_constant_override("separation", 1)
 	column.add_child(choices)
-	var input_row := Control.new()
-	input_row.custom_minimum_size = Vector2(0, 40)
+	input_row = Control.new()
+	input_row.custom_minimum_size = Vector2(0, 36)
 	free_text = LineEdit.new()
-	free_text.custom_minimum_size = Vector2(0, 40)
+	free_text.custom_minimum_size = Vector2(0, 36)
 	free_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	free_text.add_theme_font_override("font", font)
 	free_text.add_theme_font_size_override("font_size", 9)
@@ -140,12 +152,26 @@ func _label(size: int, color: Color) -> Label:
 	return label
 
 func _process(delta: float) -> void:
+	if get_viewport_rect().size != last_layout_size:
+		_update_planet_viewport()
 	input_blink_elapsed += delta
 	if input_blink_elapsed >= 0.5:
 		input_blink_elapsed = 0.0
 		input_cursor_visible = not input_cursor_visible
 		if is_instance_valid(free_text) and free_text.visible:
 			_update_input_display(free_text.text)
+
+func _update_planet_viewport() -> void:
+	var screen_size := get_viewport_rect().size
+	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
+		return
+	last_layout_size = screen_size
+	planet_viewport.size = Vector2i(
+		maxi(1, roundi(screen_size.x)),
+		maxi(1, roundi(screen_size.y))
+	)
+	if is_instance_valid(current_planet):
+		_position_planet()
 
 func _update_input_display(value: String) -> void:
 	if not is_instance_valid(input_display):
@@ -171,6 +197,7 @@ func _type_button(button: Button, value: String) -> void:
 
 func _show_start() -> void:
 	story_label.text = ""
+	input_row.visible = false
 	free_text.visible = false
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
@@ -182,6 +209,7 @@ func _start_journey() -> void:
 func _show_question() -> void:
 	current_question = QUESTIONS[question_index % QUESTIONS.size()]
 	_type_text(story_label, "> " + current_question["title"])
+	input_row.visible = true
 	free_text.visible = true
 	free_text.clear()
 	_update_input_display("")
@@ -197,6 +225,7 @@ func _choose(answer: Array) -> void:
 	_type_text(story_label, "> " + answer[3])
 	_clear_choices()
 	_add_button("CONTINUE", func(): _advance())
+	input_row.visible = false
 	free_text.visible = false
 
 func _submit_free_text(value: String) -> void:
@@ -226,18 +255,21 @@ func _set_planet(kind: String, seed_value: int) -> void:
 	if is_instance_valid(current_planet):
 		current_planet.queue_free()
 	current_planet = PLANETS.get(kind, PLANETS["ocean"]).instantiate()
+	current_planet_extent = 3.0 if kind == "black_hole" else maxf(1.0, float(current_planet.relative_scale))
 	holder.add_child(current_planet)
 	current_planet.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	current_planet.size = Vector2(PIXELS, PIXELS)
 	current_planet.set_pixels(PIXELS)
 	current_planet.set_seed(seed_value)
 	current_planet.set_dither(true)
-	var viewport_size := get_viewport_rect().size
-	var is_portrait := viewport_size.y > viewport_size.x
-	var scale_factor: float = (2.0 if is_portrait else 2.4) / maxf(1.0, float(current_planet.relative_scale))
+	_position_planet()
+
+func _position_planet() -> void:
+	var scale_factor: float = 2.2 / current_planet_extent
 	current_planet.scale = Vector2(scale_factor, scale_factor)
-	var planet_diameter := PIXELS * scale_factor
-	var upper_region_height := VIEWPORT_SIZE * 0.52
-	current_planet.position = Vector2((VIEWPORT_SIZE - planet_diameter) * 0.5, (upper_region_height - planet_diameter) * 0.5)
+	var stage_size := Vector2(planet_viewport.size)
+	var visual_center := Vector2(stage_size.x * 0.5, stage_size.y * 0.26)
+	current_planet.position = visual_center - Vector2(PIXELS, PIXELS) * scale_factor * 0.5
 
 func _clear_choices() -> void:
 	for child in choices.get_children():
@@ -246,9 +278,10 @@ func _clear_choices() -> void:
 func _add_button(text: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = ""
-	button.custom_minimum_size = Vector2(0, 40)
+	button.custom_minimum_size = Vector2(0, 34)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
 	button.add_theme_font_override("font", font)
 	button.add_theme_font_size_override("font_size", 9)
 	button.add_theme_color_override("font_color", Color("#eaf4ff"))
