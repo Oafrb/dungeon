@@ -4,7 +4,7 @@
   "description": "A pocket-sized text adventure.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#11120f",
-  "theme_color": "#11120f",
+  "background_color": "#03060d",
+  "theme_color": "#03060d",
   "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }

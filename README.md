@@ -1,6 +1,6 @@
 # Wayward
 
-A small, mobile friendly text adventure built with plain HTML, CSS, and JavaScript. There is no build step or framework to install. Game progress is saved in the browser on the current device.
+A tiny, mobile friendly pixel adventure built with plain HTML, CSS, and JavaScript. The planet sprites in `assets/worlds/` were exported from PixelPlanets. There is no build step or framework to install. Game progress is saved in the browser on the current device.
 
 ## Run locally
 
@@ -16,4 +16,4 @@ After deployment, open the Vercel URL in Safari, tap **Share**, then **Add to Ho
 
 ## Make the story yours
 
-Edit the `scenes` object in `index.html` to add scenes and choices. Each choice points to another scene by its key. Update the page title, intro, and story text to fit your world.
+Edit the `worlds` object in `index.html` to change a planet's name, description, art, and travel routes. Add a new world by exporting another PNG from PixelPlanets into `assets/worlds/`, then add its key to the map choices and other worlds' routes. Add the new image path to `sw.js` so it is available offline.
