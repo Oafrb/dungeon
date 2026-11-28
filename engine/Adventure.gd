@@ -93,6 +93,8 @@ func _build_interface() -> void:
 	var safe_area := MarginContainer.new()
 	safe_area.name = "SafeArea"
 	safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Keep all story controls in a dedicated lower band, clear of the planet.
+	safe_area.anchor_top = 0.52
 	safe_area.add_theme_constant_override("margin_left", 16)
 	safe_area.add_theme_constant_override("margin_right", 16)
 	safe_area.add_theme_constant_override("margin_top", 14)
@@ -231,10 +233,11 @@ func _set_planet(kind: String, seed_value: int) -> void:
 	current_planet.set_dither(true)
 	var viewport_size := get_viewport_rect().size
 	var is_portrait := viewport_size.y > viewport_size.x
-	var scale_factor: float = (2.3 if is_portrait else 2.55) / maxf(1.0, float(current_planet.relative_scale))
+	var scale_factor: float = (2.0 if is_portrait else 2.4) / maxf(1.0, float(current_planet.relative_scale))
 	current_planet.scale = Vector2(scale_factor, scale_factor)
-	var vertical_offset := -108.0 if is_portrait else -24.0
-	current_planet.position = Vector2((VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5, (VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5 + vertical_offset)
+	var planet_diameter := PIXELS * scale_factor
+	var upper_region_height := VIEWPORT_SIZE * 0.52
+	current_planet.position = Vector2((VIEWPORT_SIZE - planet_diameter) * 0.5, (upper_region_height - planet_diameter) * 0.5)
 
 func _clear_choices() -> void:
 	for child in choices.get_children():
@@ -243,7 +246,7 @@ func _clear_choices() -> void:
 func _add_button(text: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = ""
-	button.custom_minimum_size = Vector2(0, 44)
+	button.custom_minimum_size = Vector2(0, 40)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.add_theme_font_override("font", font)
