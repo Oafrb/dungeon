@@ -186,7 +186,7 @@ func _set_planet(kind: String, seed_value: int) -> void:
 	current_planet.set_pixels(PIXELS)
 	current_planet.set_seed(seed_value)
 	current_planet.set_dither(true)
-	var scale_factor := 2.55 / max(1.0, current_planet.relative_scale)
+	var scale_factor: float = 2.55 / maxf(1.0, float(current_planet.relative_scale))
 	current_planet.scale = Vector2(scale_factor, scale_factor)
 	current_planet.position = Vector2((VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5, (VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5 - 24.0)
 
