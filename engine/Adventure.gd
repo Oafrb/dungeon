@@ -97,10 +97,13 @@ func _build_interface() -> void:
 	var safe_area := MarginContainer.new()
 	safe_area.name = "SafeArea"
 	safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Center the text column as a block; keep its contents left aligned.
+	safe_area.anchor_left = 0.08
+	safe_area.anchor_right = 0.92
 	# Keep all story controls in a dedicated lower band, clear of the planet.
 	safe_area.anchor_top = 0.52
-	safe_area.add_theme_constant_override("margin_left", 16)
-	safe_area.add_theme_constant_override("margin_right", 16)
+	safe_area.add_theme_constant_override("margin_left", 0)
+	safe_area.add_theme_constant_override("margin_right", 0)
 	safe_area.add_theme_constant_override("margin_top", 14)
 	safe_area.add_theme_constant_override("margin_bottom", 12)
 	add_child(safe_area)
