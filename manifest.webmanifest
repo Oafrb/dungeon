@@ -1,0 +1,10 @@
+{
+  "name": "Wayward — A Little Text Adventure",
+  "short_name": "Wayward",
+  "description": "A pocket-sized text adventure.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#11120f",
+  "theme_color": "#11120f",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
