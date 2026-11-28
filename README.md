@@ -1,21 +1,17 @@
 # Wayward
 
-A mobile-first pixel text adventure. The opening questions shape a traveller profile. The game then generates each destination as the story continues.
+Wayward is a mobile-first text adventure powered by the original [PixelPlanets Godot project](https://github.com/Deep-Fold/PixelPlanets). It loads the original procedural planet scenes and shaders directly. The editor interface is replaced by the story screen; every destination is generated at runtime with a seed derived from the player's choices.
 
-## PixelPlanets engine
+## Worlds
 
-`pixelplanets-engine.js` is an in-browser Canvas 2D port of the procedural noise, sphere projection, and layered palette approach from [Deep-Fold's PixelPlanets](https://github.com/Deep-Fold/PixelPlanets). It builds each world at runtime from the player's answer profile and a changing seed. The game adds its own living ocean, mineral-rich world, greenworld, singularity, and asteroid-field layers, so destinations are not fixed exported sprites.
+The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star scenes. The answer choices in `engine/Adventure.gd` determine which scene appears. Each answer and route produces a new seed, so the game is not limited to exported planet images.
 
-Deep-Fold's original PixelPlanets is MIT licensed. Its license is included in `third_party/PixelPlanets-LICENSE`.
+## Font and licenses
 
-## Run locally
+The game uses QuinqueFive from GGBotNet, licensed under the SIL Open Font License 1.1; the included `engine/QuinqueFive-OFL.txt` contains its license. PixelPlanets remains under its original MIT license in `engine/LICENSE`.
 
-Serve this folder over localhost (for example, `npx serve .`) so the service worker can cache the app. The site has no build step or external runtime dependencies.
+## Build
 
-## Deploy
+Open `engine/project.godot` in Godot 4.7.2 and export the `Web` preset to `web-build/index.html`. The web export template is required. The build uses Godot's Web no-threads template so it does not depend on cross-origin isolation headers.
 
-The `main` branch is connected to Vercel. Pushing commits to `main` deploys the new game to production.
-
-## Make the game yours
-
-Edit the questions and answer profiles in `game.js`. Add a visual profile or tune planet colors, terrain noise, lighting, and asteroid generation in `pixelplanets-engine.js`.
+Vercel serves `web-build` as the site output. The production `main` branch is connected to Vercel for automatic deployment on each push.
