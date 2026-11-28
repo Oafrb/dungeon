@@ -55,11 +55,6 @@ var last_layout_size := Vector2.ZERO
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
-var input_row: Control
-var free_text: LineEdit
-var input_display: Label
-var input_cursor_visible := true
-var input_blink_elapsed := 0.0
 var font: Font
 var world_history: Array[String] = []
 
@@ -125,27 +120,6 @@ func _build_interface() -> void:
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation", 1)
 	column.add_child(choices)
-	input_row = Control.new()
-	input_row.custom_minimum_size = Vector2(0, 36)
-	free_text = LineEdit.new()
-	free_text.custom_minimum_size = Vector2(0, 36)
-	free_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	free_text.add_theme_font_override("font", font)
-	free_text.add_theme_font_size_override("font_size", 9)
-	free_text.add_theme_color_override("font_color", Color(0, 0, 0, 0))
-	free_text.add_theme_color_override("font_placeholder_color", Color(0, 0, 0, 0))
-	free_text.add_theme_color_override("caret_color", Color(0, 0, 0, 0))
-	free_text.add_theme_stylebox_override("normal", _flat_style())
-	free_text.add_theme_stylebox_override("focus", _flat_style())
-	free_text.add_theme_stylebox_override("read_only", _flat_style())
-	free_text.text_submitted.connect(_submit_free_text)
-	free_text.text_changed.connect(_update_input_display)
-	input_row.add_child(free_text)
-	input_display = _label(9, Color("#eaf4ff"))
-	input_display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	input_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	input_row.add_child(input_display)
-	column.add_child(input_row)
 
 func _label(size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -154,15 +128,9 @@ func _label(size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	return label
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if get_viewport_rect().size != last_layout_size:
 		_update_planet_viewport()
-	input_blink_elapsed += delta
-	if input_blink_elapsed >= 0.5:
-		input_blink_elapsed = 0.0
-		input_cursor_visible = not input_cursor_visible
-		if is_instance_valid(free_text) and free_text.visible:
-			_update_input_display(free_text.text)
 
 func _update_planet_viewport() -> void:
 	var screen_size := get_viewport_rect().size
@@ -175,12 +143,6 @@ func _update_planet_viewport() -> void:
 	)
 	if is_instance_valid(current_planet):
 		_position_planet()
-
-func _update_input_display(value: String) -> void:
-	if not is_instance_valid(input_display):
-		return
-	var caret := "_" if input_cursor_visible else " "
-	input_display.text = "> " + (value if not value.is_empty() else "ENTER TEXT") + caret
 
 func _type_text(label: Label, value: String) -> void:
 	label.text = ""
@@ -200,8 +162,6 @@ func _type_button(button: Button, value: String) -> void:
 
 func _show_start() -> void:
 	story_label.text = ""
-	input_row.visible = false
-	free_text.visible = false
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
 
@@ -212,10 +172,6 @@ func _start_journey() -> void:
 func _show_question() -> void:
 	current_question = QUESTIONS[question_index % QUESTIONS.size()]
 	_type_text(story_label, "> " + current_question["title"])
-	input_row.visible = true
-	free_text.visible = true
-	free_text.clear()
-	_update_input_display("")
 	_clear_choices()
 	for answer in current_question["answers"]:
 		_add_button(answer[0], func(): _choose(answer))
@@ -228,26 +184,6 @@ func _choose(answer: Array) -> void:
 	_type_text(story_label, "> " + answer[3])
 	_clear_choices()
 	_add_button("CONTINUE", func(): _advance())
-	input_row.visible = false
-	free_text.visible = false
-
-func _submit_free_text(value: String) -> void:
-	var response := value.strip_edges()
-	if response.is_empty():
-		return
-	var lowered := response.to_lower()
-	var destination := "asteroid"
-	var outcome := "A drifting world crosses your path."
-	if lowered.contains("communicat") or lowered.contains("listen") or lowered.contains("life") or lowered.contains("water"):
-		destination = "ocean"
-		outcome = "A living ocean answers your signal."
-	elif lowered.contains("resource") or lowered.contains("mineral") or lowered.contains("gather") or lowered.contains("mine"):
-		destination = "islands"
-		outcome = "Mineral rich islands turn in the starlight."
-	elif lowered.contains("explor") or lowered.contains("unknown") or lowered.contains("black hole"):
-		destination = "black_hole"
-		outcome = "A black hole bends the route into the unknown."
-	_choose([response.to_upper(), response, destination, outcome])
 
 func _advance() -> void:
 	question_index += 1
