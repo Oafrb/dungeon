@@ -93,25 +93,25 @@ func _build_interface() -> void:
 	var safe_area := MarginContainer.new()
 	safe_area.name = "SafeArea"
 	safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	safe_area.add_theme_constant_override("margin_left", 22)
-	safe_area.add_theme_constant_override("margin_right", 22)
-	safe_area.add_theme_constant_override("margin_top", 20)
-	safe_area.add_theme_constant_override("margin_bottom", 20)
+	safe_area.add_theme_constant_override("margin_left", 16)
+	safe_area.add_theme_constant_override("margin_right", 16)
+	safe_area.add_theme_constant_override("margin_top", 14)
+	safe_area.add_theme_constant_override("margin_bottom", 12)
 	add_child(safe_area)
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_END
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 5)
 	safe_area.add_child(column)
 	story_label = _label(13, Color("#f2f8ff"))
 	story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(story_label)
 	choices = VBoxContainer.new()
-	choices.add_theme_constant_override("separation", 7)
+	choices.add_theme_constant_override("separation", 2)
 	column.add_child(choices)
 	var input_row := Control.new()
-	input_row.custom_minimum_size = Vector2(0, 42)
+	input_row.custom_minimum_size = Vector2(0, 40)
 	free_text = LineEdit.new()
-	free_text.custom_minimum_size = Vector2(0, 42)
+	free_text.custom_minimum_size = Vector2(0, 40)
 	free_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	free_text.add_theme_font_override("font", font)
 	free_text.add_theme_font_size_override("font_size", 9)
@@ -229,9 +229,12 @@ func _set_planet(kind: String, seed_value: int) -> void:
 	current_planet.set_pixels(PIXELS)
 	current_planet.set_seed(seed_value)
 	current_planet.set_dither(true)
-	var scale_factor: float = 2.55 / maxf(1.0, float(current_planet.relative_scale))
+	var viewport_size := get_viewport_rect().size
+	var is_portrait := viewport_size.y > viewport_size.x
+	var scale_factor: float = (2.3 if is_portrait else 2.55) / maxf(1.0, float(current_planet.relative_scale))
 	current_planet.scale = Vector2(scale_factor, scale_factor)
-	current_planet.position = Vector2((VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5, (VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5 - 24.0)
+	var vertical_offset := -108.0 if is_portrait else -24.0
+	current_planet.position = Vector2((VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5, (VIEWPORT_SIZE - PIXELS * scale_factor) * 0.5 + vertical_offset)
 
 func _clear_choices() -> void:
 	for child in choices.get_children():
@@ -240,7 +243,7 @@ func _clear_choices() -> void:
 func _add_button(text: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = ""
-	button.custom_minimum_size = Vector2(0, 46)
+	button.custom_minimum_size = Vector2(0, 44)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.add_theme_font_override("font", font)
