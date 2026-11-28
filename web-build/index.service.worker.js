@@ -33,10 +33,7 @@ self.addEventListener('activate', (event) => {
 	).then(function () {
 		// Enable navigation preload if available.
 		return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();
-	}).then(() => self.clients.claim()).then(async () => {
-		const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-		await Promise.all(clients.map((client) => client.navigate(client.url)));
-	}));
+	}).then(() => self.clients.claim()));
 });
 
 /**
@@ -162,7 +159,7 @@ self.addEventListener('message', (event) => {
 		} else if (msg === 'clear') {
 			caches.delete(CACHE_NAME);
 		} else if (msg === 'update') {
-			self.skipWaiting().then(() => self.clients.claim()).then(() => self.clients.matchAll()).then((all) => all.forEach((c) => c.navigate(c.url)));
+			self.skipWaiting().then(() => self.clients.claim());
 		}
 	});
 });

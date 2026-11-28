@@ -43,11 +43,19 @@ def main() -> None:
 		raise RuntimeError("Could not enable immediate service-worker activation")
 
 	old_activate_tail = "return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();\n\t}));"
-	new_activate_tail = "return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();\n\t}).then(() => self.clients.claim()).then(async () => {\n\t\tconst clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });\n\t\tawait Promise.all(clients.map((client) => client.navigate(client.url)));\n\t}));"
-	if old_activate_tail in worker:
+	old_navigating_activate_tail = "return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();\n\t}).then(() => self.clients.claim()).then(async () => {\n\t\tconst clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });\n\t\tawait Promise.all(clients.map((client) => client.navigate(client.url)));\n\t}));"
+	new_activate_tail = "return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();\n\t}).then(() => self.clients.claim()));"
+	if old_navigating_activate_tail in worker:
+		worker = worker.replace(old_navigating_activate_tail, new_activate_tail, 1)
+	elif old_activate_tail in worker:
 		worker = worker.replace(old_activate_tail, new_activate_tail, 1)
 	elif "self.clients.claim()" not in worker:
 		raise RuntimeError("Could not enable existing-window reload on service-worker update")
+	worker = worker.replace(
+		"self.skipWaiting().then(() => self.clients.claim()).then(() => self.clients.matchAll()).then((all) => all.forEach((c) => c.navigate(c.url)));",
+		"self.skipWaiting().then(() => self.clients.claim());",
+		1,
+	)
 	worker_path.write_text(worker, encoding="utf-8", newline="\n")
 	print(f"Prepared {versioned_pack} and an update-aware service worker")
 
