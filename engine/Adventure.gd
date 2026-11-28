@@ -19,9 +19,7 @@ const PLANETS := {
 
 const QUESTIONS := [
 	{
-		"eyebrow": "FIRST CONTACT",
 		"title": "A signal flickers in the dark.",
-		"copy": "Your first instinct will shape the world that answers.",
 		"answers": [
 			["LISTEN", "Try to understand who is calling.", "ocean", "A living ocean answers your signal."],
 			["GATHER", "Look for what could keep the ship alive.", "islands", "Mineral rich islands turn in the starlight."],
@@ -30,9 +28,7 @@ const QUESTIONS := [
 		],
 	},
 	{
-		"eyebrow": "THE LONG WAY",
 		"title": "The ship asks what comes next.",
-		"copy": "There are more worlds than the maps can hold.",
 		"answers": [
 			["MAKE PEACE", "Answer the faint life signs below.", "ocean", "New life stirs beneath the blue clouds."],
 			["PROSPECT", "Scan the bright seams under the crust.", "barren", "A quiet mineral world glints in your scanner."],
@@ -41,9 +37,7 @@ const QUESTIONS := [
 		],
 	},
 	{
-		"eyebrow": "UNCHARTED SPACE",
 		"title": "A new horizon takes shape.",
-		"copy": "Your choices keep making new places to go.",
 		"answers": [
 			["NURTURE", "Search for a place to build a home.", "dry", "A dry world waits for its first green season."],
 			["CLAIM", "Follow the energy beneath the surface.", "lava", "A volcanic world burns with useful energy."],
@@ -57,10 +51,7 @@ var question_index := -1
 var world_index := 0
 var current_planet: Control
 var current_question: Dictionary
-var world_label: Label
-var eyebrow_label: Label
-var title_label: Label
-var copy_label: Label
+var story_label: Label
 var choices: VBoxContainer
 var font: Font
 var world_history: Array[String] = []
@@ -117,16 +108,9 @@ func _build_interface() -> void:
 	column.alignment = BoxContainer.ALIGNMENT_END
 	column.add_theme_constant_override("separation", 10)
 	safe_area.add_child(column)
-	world_label = _label(9, Color("#73bfff"))
-	column.add_child(world_label)
-	eyebrow_label = _label(9, Color("#73bfff"))
-	column.add_child(eyebrow_label)
-	title_label = _label(19, Color("#f2f8ff"))
-	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(title_label)
-	copy_label = _label(12, Color("#bdcfe0"))
-	copy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(copy_label)
+	story_label = _label(13, Color("#f2f8ff"))
+	story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(story_label)
 	choices = VBoxContainer.new()
 	choices.add_theme_constant_override("separation", 7)
 	column.add_child(choices)
@@ -139,10 +123,7 @@ func _label(size: int, color: Color) -> Label:
 	return label
 
 func _show_start() -> void:
-	world_label.text = "WAYWARD  /  WORLD %02d" % max(1, world_index + 1)
-	eyebrow_label.text = "A PIXEL PLANETS JOURNEY"
-	title_label.text = "A universe made by your choices."
-	copy_label.text = "No route is set. The worlds you find will follow what you value."
+	story_label.text = ""
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
 
@@ -152,25 +133,19 @@ func _start_journey() -> void:
 
 func _show_question() -> void:
 	current_question = QUESTIONS[question_index % QUESTIONS.size()]
-	world_label.text = "WAYWARD  /  WORLD %02d" % (world_index + 1)
-	eyebrow_label.text = current_question["eyebrow"]
-	title_label.text = current_question["title"]
-	copy_label.text = current_question["copy"]
+	story_label.text = current_question["title"]
 	_clear_choices()
 	for answer in current_question["answers"]:
-		_add_button(answer[0] + "   ·   " + answer[1], func(): _choose(answer))
+		_add_button(answer[0], func(): _choose(answer))
 
 func _choose(answer: Array) -> void:
 	world_index += 1
 	var seed_value := absi(hash("%s:%s:%s:%d" % [world_history, answer[0], answer[2], world_index]))
 	world_history.append(answer[0])
 	_set_planet(answer[2], seed_value)
-	eyebrow_label.text = "DESTINATION  /  %s" % answer[0]
-	title_label.text = answer[3]
-	copy_label.text = "Seed %d  ·  This world was generated from your route." % seed_value
-	world_label.text = "WAYWARD  /  WORLD %02d" % world_index
+	story_label.text = answer[3]
 	_clear_choices()
-	_add_button("CHOOSE YOUR NEXT WORLD", func(): _advance())
+	_add_button("CONTINUE", func(): _advance())
 
 func _advance() -> void:
 	question_index += 1

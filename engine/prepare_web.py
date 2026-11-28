@@ -20,6 +20,9 @@ def main() -> None:
 	page = page_path.read_text(encoding="utf-8")
 	pack = pack_path.read_bytes()
 	versioned_pack = f"wayward-{hashlib.sha256(pack).hexdigest()[:12]}.pck"
+	for previous_pack in WEB.glob("wayward-*.pck"):
+		if previous_pack.name != versioned_pack:
+			previous_pack.unlink()
 	shutil.copyfile(pack_path, WEB / versioned_pack)
 	page, count = re.subn(
 		r'("executable":"index",)',
