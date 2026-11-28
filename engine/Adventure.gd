@@ -53,6 +53,10 @@ var current_planet: Control
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
+var free_text: LineEdit
+var input_display: Label
+var input_cursor_visible := true
+var input_blink_elapsed := 0.0
 var font: Font
 var world_history: Array[String] = []
 
@@ -86,16 +90,6 @@ func _build_interface() -> void:
 	planet_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	viewport.add_child(planet_holder)
 
-	var shade := ColorRect.new()
-	shade.name = "LowerShade"
-	shade.color = Color(0, 0, 0, 0.45)
-	shade.anchor_left = 0.0
-	shade.anchor_top = 0.42
-	shade.anchor_right = 1.0
-	shade.anchor_bottom = 1.0
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
-
 	var safe_area := MarginContainer.new()
 	safe_area.name = "SafeArea"
 	safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -114,6 +108,27 @@ func _build_interface() -> void:
 	choices = VBoxContainer.new()
 	choices.add_theme_constant_override("separation", 7)
 	column.add_child(choices)
+	var input_row := Control.new()
+	input_row.custom_minimum_size = Vector2(0, 42)
+	free_text = LineEdit.new()
+	free_text.custom_minimum_size = Vector2(0, 42)
+	free_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	free_text.add_theme_font_override("font", font)
+	free_text.add_theme_font_size_override("font_size", 9)
+	free_text.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+	free_text.add_theme_color_override("font_placeholder_color", Color(0, 0, 0, 0))
+	free_text.add_theme_color_override("caret_color", Color(0, 0, 0, 0))
+	free_text.add_theme_stylebox_override("normal", _flat_style())
+	free_text.add_theme_stylebox_override("focus", _flat_style())
+	free_text.add_theme_stylebox_override("read_only", _flat_style())
+	free_text.text_submitted.connect(_submit_free_text)
+	free_text.text_changed.connect(_update_input_display)
+	input_row.add_child(free_text)
+	input_display = _label(9, Color("#eaf4ff"))
+	input_display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	input_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	input_row.add_child(input_display)
+	column.add_child(input_row)
 
 func _label(size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -122,8 +137,39 @@ func _label(size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	return label
 
+func _process(delta: float) -> void:
+	input_blink_elapsed += delta
+	if input_blink_elapsed >= 0.5:
+		input_blink_elapsed = 0.0
+		input_cursor_visible = not input_cursor_visible
+		if is_instance_valid(free_text) and free_text.visible:
+			_update_input_display(free_text.text)
+
+func _update_input_display(value: String) -> void:
+	if not is_instance_valid(input_display):
+		return
+	var caret := "_" if input_cursor_visible else " "
+	input_display.text = "> " + (value if not value.is_empty() else "ENTER TEXT") + caret
+
+func _type_text(label: Label, value: String) -> void:
+	label.text = ""
+	for character in value:
+		if not is_instance_valid(label):
+			return
+		label.text += character
+		await get_tree().create_timer(0.035).timeout
+
+func _type_button(button: Button, value: String) -> void:
+	button.text = ""
+	for character in value:
+		if not is_instance_valid(button):
+			return
+		button.text += character
+		await get_tree().create_timer(0.035).timeout
+
 func _show_start() -> void:
 	story_label.text = ""
+	free_text.visible = false
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
 
@@ -133,7 +179,10 @@ func _start_journey() -> void:
 
 func _show_question() -> void:
 	current_question = QUESTIONS[question_index % QUESTIONS.size()]
-	story_label.text = current_question["title"]
+	_type_text(story_label, "> " + current_question["title"])
+	free_text.visible = true
+	free_text.clear()
+	_update_input_display("")
 	_clear_choices()
 	for answer in current_question["answers"]:
 		_add_button(answer[0], func(): _choose(answer))
@@ -143,9 +192,28 @@ func _choose(answer: Array) -> void:
 	var seed_value := absi(hash("%s:%s:%s:%d" % [world_history, answer[0], answer[2], world_index]))
 	world_history.append(answer[0])
 	_set_planet(answer[2], seed_value)
-	story_label.text = answer[3]
+	_type_text(story_label, "> " + answer[3])
 	_clear_choices()
 	_add_button("CONTINUE", func(): _advance())
+	free_text.visible = false
+
+func _submit_free_text(value: String) -> void:
+	var response := value.strip_edges()
+	if response.is_empty():
+		return
+	var lowered := response.to_lower()
+	var destination := "asteroid"
+	var outcome := "A drifting world crosses your path."
+	if lowered.contains("communicat") or lowered.contains("listen") or lowered.contains("life") or lowered.contains("water"):
+		destination = "ocean"
+		outcome = "A living ocean answers your signal."
+	elif lowered.contains("resource") or lowered.contains("mineral") or lowered.contains("gather") or lowered.contains("mine"):
+		destination = "islands"
+		outcome = "Mineral rich islands turn in the starlight."
+	elif lowered.contains("explor") or lowered.contains("unknown") or lowered.contains("black hole"):
+		destination = "black_hole"
+		outcome = "A black hole bends the route into the unknown."
+	_choose([response.to_upper(), response, destination, outcome])
 
 func _advance() -> void:
 	question_index += 1
@@ -171,7 +239,7 @@ func _clear_choices() -> void:
 
 func _add_button(text: String, action: Callable) -> void:
 	var button := Button.new()
-	button.text = text
+	button.text = ""
 	button.custom_minimum_size = Vector2(0, 46)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -180,16 +248,17 @@ func _add_button(text: String, action: Callable) -> void:
 	button.add_theme_color_override("font_color", Color("#eaf4ff"))
 	button.add_theme_color_override("font_hover_color", Color("#77c4ff"))
 	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	button.add_theme_stylebox_override("normal", _button_style(Color("#07111e"), Color("#244d71")))
-	button.add_theme_stylebox_override("hover", _button_style(Color("#0b1d31"), Color("#70bcff")))
-	button.add_theme_stylebox_override("pressed", _button_style(Color("#102c47"), Color("#a3d7ff")))
+	button.add_theme_stylebox_override("normal", _flat_style())
+	button.add_theme_stylebox_override("hover", _flat_style())
+	button.add_theme_stylebox_override("pressed", _flat_style())
+	button.add_theme_stylebox_override("focus", _flat_style())
 	button.pressed.connect(action)
 	choices.add_child(button)
+	_type_button(button, "> " + text)
 
-func _button_style(fill: Color, edge: Color) -> StyleBoxFlat:
+func _flat_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = edge
-	style.set_border_width_all(1)
-	style.set_content_margin_all(10)
+	style.bg_color = Color(0, 0, 0, 0)
+	style.set_border_width_all(0)
+	style.set_content_margin_all(0)
 	return style
