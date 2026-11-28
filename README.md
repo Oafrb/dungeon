@@ -1,19 +1,21 @@
 # Wayward
 
-A tiny, mobile friendly pixel adventure built with plain HTML, CSS, and JavaScript. The planet sprites in `assets/worlds/` were exported from PixelPlanets. There is no build step or framework to install. Game progress is saved in the browser on the current device.
+A mobile-first pixel text adventure. The opening questions shape a traveller profile. The game then generates each destination as the story continues.
+
+## PixelPlanets engine
+
+`pixelplanets-engine.js` is an in-browser Canvas 2D port of the procedural noise, sphere projection, and layered palette approach from [Deep-Fold's PixelPlanets](https://github.com/Deep-Fold/PixelPlanets). It builds each world at runtime from the player's answer profile and a changing seed. The game adds its own living ocean, mineral-rich world, greenworld, singularity, and asteroid-field layers, so destinations are not fixed exported sprites.
+
+Deep-Fold's original PixelPlanets is MIT licensed. Its license is included in `third_party/PixelPlanets-LICENSE`.
 
 ## Run locally
 
-Open `index.html` in a browser. For service worker and install testing, serve the folder over localhost (for example, `npx serve .`).
+Serve this folder over localhost (for example, `npx serve .`) so the service worker can cache the app. The site has no build step or external runtime dependencies.
 
-## Deploy to Vercel
+## Deploy
 
-Import this GitHub repository in Vercel and deploy with the default settings. This is a static site, so no build command or output directory is needed. Each push to the connected branch will redeploy it.
+The `main` branch is connected to Vercel. Pushing commits to `main` deploys the new game to production.
 
-## Try it on iPhone
+## Make the game yours
 
-After deployment, open the Vercel URL in Safari, tap **Share**, then **Add to Home Screen**. The app layout is designed for a phone screen and the service worker caches the app shell for later visits. Save data stays in Safari on that iPhone.
-
-## Make the story yours
-
-Edit the `worlds` object in `index.html` to change a planet's name, description, art, and travel routes. Add a new world by exporting another PNG from PixelPlanets into `assets/worlds/`, then add its key to the map choices and other worlds' routes. Add the new image path to `sw.js` so it is available offline.
+Edit the questions and answer profiles in `game.js`. Add a visual profile or tune planet colors, terrain noise, lighting, and asteroid generation in `pixelplanets-engine.js`.
