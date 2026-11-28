@@ -12,6 +12,6 @@ The game uses QuinqueFive from GGBotNet, licensed under the SIL Open Font Licens
 
 ## Build
 
-Open `engine/project.godot` in Godot 4.7.2 and export the `Web` preset to `web-build/index.html`. The web export template is required. The build uses Godot's Web no-threads template so it does not depend on cross-origin isolation headers.
+Open `engine/project.godot` in Godot 4.7.2 and export the `Web` preset to `web-build/index.html`, then run `python engine/prepare_web.py` from the repository root. The post-export step gives each PCK a unique URL so installed copies cannot reuse an old planet pack, and enables the service worker to activate updates immediately. The web export template is required. The build uses Godot's Web no-threads template so it does not depend on cross-origin isolation headers.
 
 Vercel serves `web-build` as the site output. The production `main` branch is connected to Vercel for automatic deployment on each push.
