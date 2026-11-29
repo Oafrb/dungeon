@@ -46,7 +46,6 @@ var alarm_light: Control
 var alarm_outer_beam: Polygon2D
 var alarm_inner_beam: Polygon2D
 var alarm_active := false
-var alarm_blink_elapsed := 0.0
 var alarm_sweep_elapsed := 0.0
 var current_question: Dictionary
 var story_label: Label
@@ -193,11 +192,7 @@ func _process(_delta: float) -> void:
 		if is_instance_valid(story_button):
 			story_button.position.x = get_viewport_rect().size.x - 72
 	if alarm_active:
-		alarm_blink_elapsed += _delta
 		alarm_sweep_elapsed += _delta
-		if alarm_blink_elapsed >= 0.28:
-			alarm_blink_elapsed = 0.0
-			alarm_light.visible = not alarm_light.visible
 		_update_alarm_beam()
 
 func _update_planet_viewport() -> void:
@@ -216,26 +211,32 @@ func _update_planet_viewport() -> void:
 
 func _update_alarm_beam() -> void:
 	var screen_size := get_viewport_rect().size
-	var sweep_center := screen_size.x * (0.5 + 0.42 * sin(alarm_sweep_elapsed * 0.9))
-	var source_x := roundi(sweep_center / 8.0) * 8.0
-	var source_y := roundi(screen_size.y * 0.2 / 8.0) * 8.0
-	alarm_light.position = Vector2(source_x - 4.0, source_y - 4.0)
-	var depth := screen_size.y * 0.65
-	alarm_outer_beam.polygon = _cone_points(source_x, source_y, screen_size.x * 0.54, depth)
-	alarm_inner_beam.polygon = _cone_points(source_x, source_y, screen_size.x * 0.3, depth * 0.82)
-	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.12 if alarm_light.visible else 0.045)
-	alarm_inner_beam.color = Color(1.0, 0.82, 0.48, 0.09 if alarm_light.visible else 0.025)
+	var origin := Vector2(roundi(screen_size.x * 0.5 / 8.0) * 8.0, roundi(screen_size.y * 0.2 / 8.0) * 8.0)
+	var angle := deg_to_rad(55.0) * sin(alarm_sweep_elapsed * 0.7)
+	var fade := 0.16 + 0.84 * (0.5 - 0.5 * cos(alarm_sweep_elapsed * TAU / 4.0))
+	alarm_light.position = origin - Vector2(4, 4)
+	alarm_light.modulate = Color(1, 1, 1, 0.3 + fade * 0.7)
+	var depth := minf(screen_size.y * 0.74, screen_size.x * 1.1)
+	alarm_outer_beam.polygon = _rotating_cone_points(origin, angle, depth, 14.0)
+	alarm_inner_beam.polygon = _rotating_cone_points(origin, angle, depth * 0.9, 7.0)
+	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.14 * fade)
+	alarm_inner_beam.color = Color(1.0, 0.82, 0.48, 0.08 * fade)
 
-func _cone_points(center_x: float, start_y: float, max_half_width: float, depth: float) -> PackedVector2Array:
+func _rotating_cone_points(origin: Vector2, angle: float, depth: float, half_angle_degrees: float) -> PackedVector2Array:
 	var steps := maxi(1, floori(depth / 8.0))
+	var direction := Vector2(sin(angle), cos(angle))
+	var perpendicular := Vector2(direction.y, -direction.x)
+	var spread := tan(deg_to_rad(half_angle_degrees))
 	var left_edge := PackedVector2Array()
 	var right_edge := PackedVector2Array()
 	for step in range(steps + 1):
-		var progress := float(step) / float(steps)
-		var y := roundi((start_y + step * 8.0) / 8.0) * 8.0
-		var half_width := 4.0 + floorf(max_half_width * progress / 8.0) * 8.0
-		left_edge.append(Vector2(center_x - half_width, y))
-		right_edge.append(Vector2(center_x + half_width, y))
+		var distance := float(step * 8)
+		var half_width := 4.0 + floorf(distance * spread / 8.0) * 8.0
+		var center := origin + direction * distance
+		var left := center - perpendicular * half_width
+		var right := center + perpendicular * half_width
+		left_edge.append(Vector2(roundi(left.x / 8.0) * 8.0, roundi(left.y / 8.0) * 8.0))
+		right_edge.append(Vector2(roundi(right.x / 8.0) * 8.0, roundi(right.y / 8.0) * 8.0))
 	var points := PackedVector2Array()
 	for point in left_edge:
 		points.append(point)
@@ -290,7 +291,6 @@ func _show_question() -> void:
 	alarm_light.visible = alarm_active
 	alarm_outer_beam.visible = alarm_active
 	alarm_inner_beam.visible = alarm_active
-	alarm_blink_elapsed = 0.0
 	alarm_sweep_elapsed = 0.0
 	if alarm_active:
 		_update_alarm_beam()
