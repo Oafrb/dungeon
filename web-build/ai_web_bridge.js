@@ -5,7 +5,6 @@ const MODEL_F32 = "Llama-3.2-1B-Instruct-q4f32_1-MLC";
 let engine = null;
 let callback = null;
 let loading = false;
-let conversation = [];
 
 function report(type, extra = {}) {
 	if (typeof callback === "function") callback(JSON.stringify({ type, ...extra }));
@@ -49,14 +48,13 @@ window.waywardAI = {
 			const context = JSON.parse(serializedContext);
 			const userMessage = JSON.stringify(context);
 			const messages = [
-				{ role: "system", content: context.rules },
-				...conversation,
+				{ role: "system", content: `${context.rules} Keep meaning under 12 words and narration under 35 words. Output a complete JSON object.` },
 				{ role: "user", content: userMessage },
 			];
 			const result = await engine.chat.completions.create({
 				messages,
 				temperature: 0.35,
-				max_tokens: 110,
+				max_tokens: 220,
 				response_format: {
 					type: "json_object",
 					schema: JSON.stringify({
@@ -74,15 +72,14 @@ window.waywardAI = {
 					}),
 				},
 			});
-			const outputText = result.choices?.[0]?.message?.content?.trim() || "";
+			const choice = result.choices?.[0];
+			const outputText = choice?.message?.content?.trim() || "";
+			if (choice?.finish_reason === "length") {
+				throw new Error("The local AI response was cut short. Please submit again.");
+			}
 			const output = JSON.parse(outputText);
 			const allowedScenes = context.allowed_scene_keys;
 			if (!allowedScenes.includes(output.scene)) throw new Error("The model selected an unavailable scene. Please try again.");
-			conversation.push(
-				{ role: "user", content: userMessage },
-				{ role: "assistant", content: outputText },
-			);
-			if (conversation.length > 8) conversation = conversation.slice(-8);
 			report("reply", { ...output, word: context.answer_word });
 		} catch (error) {
 			report("error", { text: error instanceof Error ? error.message : String(error) });

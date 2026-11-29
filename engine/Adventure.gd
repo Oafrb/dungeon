@@ -59,6 +59,7 @@ var ai_caret_label: Label
 var ai_caret_blink_elapsed := 0.0
 var ai_ready := false
 var ai_waiting := false
+var ai_pending_answer := ""
 var ai_callback
 var editor_overlay: ColorRect
 var editor_fields: Array[Dictionary] = []
@@ -393,9 +394,13 @@ func _on_ai_bridge_message(args: Array) -> void:
 			ai_button.text = "AI READY"
 			var scene_key := str(message.get("scene", ""))
 			if not PLANETS.has(scene_key):
-				ai_input.editable = true
+				ai_input.editable = ai_ready
+				ai_input.text = ai_pending_answer
+				ai_input.caret_column = ai_input.text.length()
 				_type_text(story_label, "> AI returned an unknown scene. Please try again.")
 				return
+			ai_pending_answer = ""
+			ai_input.clear()
 			world_history.append(str(message.get("word", "")))
 			world_index += 1
 			var seed_value := absi(hash("%s:%s:%d" % [world_history, scene_key, world_index]))
@@ -413,23 +418,20 @@ func _on_ai_bridge_message(args: Array) -> void:
 			ai_button.disabled = false
 			ai_button.text = "AI RETRY"
 			ai_input.editable = ai_ready
+			ai_input.text = ai_pending_answer
+			ai_input.caret_column = ai_input.text.length()
+			ai_input.grab_focus()
 			_type_text(story_label, "> AI ERROR: " + str(message.get("text", "Unable to load local AI.")))
 	_update_ai_controls()
 
 func _on_ai_text_submitted(_value: String) -> void:
+	if not ai_input.has_focus() or not ai_input.editable or ai_waiting:
+		return
 	_submit_ai_text()
 
 func _on_ai_input_changed(value: String) -> void:
-	var uppercase_value := value.to_upper()
-	if uppercase_value == value:
-		ai_caret_blink_elapsed = 0.0
-		ai_caret_label.visible = true
-		return
-	var caret_position := ai_input.caret_column
-	ai_input.text = uppercase_value
-	ai_input.caret_column = mini(caret_position, uppercase_value.length())
 	ai_caret_blink_elapsed = 0.0
-	ai_caret_label.visible = true
+	ai_caret_label.visible = not value.is_empty()
 
 func _submit_ai_text() -> void:
 	var player_text := ai_input.text.strip_edges()
@@ -444,6 +446,7 @@ func _submit_ai_text() -> void:
 		_type_text(story_label, "> PLEASE ENTER ONE WORD ONLY.")
 		return
 	ai_waiting = true
+	ai_pending_answer = player_text
 	ai_input.clear()
 	ai_input.editable = false
 	ai_button.text = "THINKING..."
@@ -489,6 +492,8 @@ func _restart_journey() -> void:
 
 func _show_question() -> void:
 	current_question = questions[question_index % questions.size()]
+	ai_pending_answer = ""
+	ai_input.clear()
 	alarm_active = question_index == 0
 	alarm_light.visible = alarm_active
 	alarm_outer_beam.visible = alarm_active

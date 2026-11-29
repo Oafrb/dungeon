@@ -38,9 +38,25 @@ def main() -> None:
 	)
 	if count != 1:
 		raise RuntimeError("Could not set the versioned PCK name in GODOT_CONFIG")
+	page, size_count = re.subn(
+		r'("fileSizes":\{"index\.pck":)\d+',
+		lambda match: f"{match.group(1)}{len(pack)}",
+		page,
+		count=1,
+	)
+	if size_count != 1:
+		raise RuntimeError("Could not update the exported PCK size in GODOT_CONFIG")
 	page_path.write_text(page, encoding="utf-8", newline="\n")
 
 	worker = worker_path.read_text(encoding="utf-8")
+	worker, version_count = re.subn(
+		r"const CACHE_VERSION = '[^']+';",
+		f"const CACHE_VERSION = '{versioned_pack}';",
+		worker,
+		count=1,
+	)
+	if version_count != 1:
+		raise RuntimeError("Could not update the service-worker cache version")
 	def add_bridge_to_cache(match: re.Match[str]) -> str:
 		cached_files = re.findall(r'"[^"]+"', match.group(1))
 		cached_files = [item for item in cached_files if item != '"ai_web_bridge.js"']
