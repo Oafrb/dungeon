@@ -148,7 +148,7 @@ func _build_interface() -> void:
 	story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	column.add_child(story_label)
 	choices = VBoxContainer.new()
-	choices.custom_minimum_size = Vector2(0, 139)
+	choices.custom_minimum_size = Vector2(0, 0)
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation", 1)
 	column.add_child(choices)
@@ -424,13 +424,6 @@ func _submit_ai_text() -> void:
 	var payload := JSON.stringify(context)
 	JavaScriptBridge.get_interface("window").waywardAI.respond(payload)
 
-func _suggest_word(word: String) -> void:
-	if ai_waiting:
-		return
-	ai_input.text = word
-	ai_input.caret_column = word.length()
-	ai_input.grab_focus()
-
 func _advance_question() -> void:
 	if question_index >= questions.size() - 1:
 		return
@@ -471,8 +464,6 @@ func _show_question() -> void:
 	ai_send_button.disabled = not ai_ready
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
-	for answer in current_question["answers"]:
-		_add_button(answer[0], func(): _suggest_word(answer[0]))
 
 func _load_saved_story() -> void:
 	if not FileAccess.file_exists("user://story.json"):

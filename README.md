@@ -10,7 +10,7 @@ The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas G
 
 In the web build, players can tap **AI 700MB** to load the Llama 3.2 1B Instruct model in their browser using WebLLM. Its model files total about 705 MB; runtime memory use is estimated at 879 MB. The model runs on the player's device; the game does not send prompts to an AI server. The first load requires a supported browser with WebGPU (WebLLM lists Safari 18+ on iOS). Model files are cached by the browser when possible. Devices without WebGPU cannot use this experimental feature.
 
-The existing questions and example answers are retained. Players submit a single word (or tap one of the example words); the AI interprets it, selects an available planet scene, and returns a short meaning and narration. The game validates the scene key and changes the planet itself. `engine/ai_web_bridge.js` contains the browser bridge; `engine/prepare_web.py` copies it into the export and injects it into the HTML page.
+The existing questions remain, with text-only one-word answers. The AI interprets each answer, selects an available planet scene, and returns a short meaning and narration. The game validates the scene key and changes the planet itself. `engine/ai_web_bridge.js` contains the browser bridge; `engine/prepare_web.py` copies it into the export and injects it into the HTML page.
 
 ## Font and licenses
 
