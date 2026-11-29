@@ -16,7 +16,7 @@ const PLANETS := {
 	"star": preload("res://Planets/Star/Star.tscn"),
 }
 
-const QUESTIONS := [
+const DEFAULT_QUESTIONS := [
 	{
 		"title": "You awaken from a slumber. Blaring alarm lights flash. Do you feel panicked, scared, or rested?",
 		"answers": [
@@ -47,6 +47,7 @@ const QUESTIONS := [
 
 var question_index := -1
 var world_index := 0
+var questions: Array = []
 var current_planet: Control
 var current_planet_extent := 1.0
 var planet_viewport: SubViewport
@@ -57,11 +58,17 @@ var alarm_blink_elapsed := 0.0
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
+var restart_button: Button
+var story_button: Button
+var editor_overlay: ColorRect
+var editor_fields: Array[Dictionary] = []
 var font: Font
 var world_history: Array[String] = []
 
 func _ready() -> void:
 	font = load("res://QuinqueFive.ttf")
+	questions = DEFAULT_QUESTIONS.duplicate(true)
+	_load_saved_story()
 	_build_interface()
 	_update_planet_viewport()
 	_show_start()
@@ -130,7 +137,7 @@ func _build_interface() -> void:
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation", 1)
 	column.add_child(choices)
-	var restart_button := Button.new()
+	restart_button = Button.new()
 	restart_button.text = "X"
 	restart_button.position = Vector2(14, 14)
 	restart_button.size = Vector2(32, 32)
@@ -146,6 +153,22 @@ func _build_interface() -> void:
 	restart_button.add_theme_stylebox_override("focus", _flat_style())
 	restart_button.pressed.connect(_restart_journey)
 	add_child(restart_button)
+	story_button = Button.new()
+	story_button.text = "STORY"
+	story_button.position = Vector2(get_viewport_rect().size.x - 72, 14)
+	story_button.size = Vector2(58, 32)
+	story_button.custom_minimum_size = Vector2(58, 32)
+	story_button.add_theme_font_override("font", font)
+	story_button.add_theme_font_size_override("font_size", 8)
+	story_button.add_theme_color_override("font_color", Color.WHITE)
+	story_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	story_button.add_theme_color_override("font_pressed_color", Color("#b8c9dc"))
+	story_button.add_theme_stylebox_override("normal", _flat_style())
+	story_button.add_theme_stylebox_override("hover", _flat_style())
+	story_button.add_theme_stylebox_override("pressed", _flat_style())
+	story_button.add_theme_stylebox_override("focus", _flat_style())
+	story_button.pressed.connect(_open_story_editor)
+	add_child(story_button)
 
 func _label(size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -157,6 +180,8 @@ func _label(size: int, color: Color) -> Label:
 func _process(_delta: float) -> void:
 	if get_viewport_rect().size != last_layout_size:
 		_update_planet_viewport()
+		if is_instance_valid(story_button):
+			story_button.position.x = get_viewport_rect().size.x - 72
 	if alarm_active:
 		alarm_blink_elapsed += _delta
 		if alarm_blink_elapsed >= 0.28:
@@ -214,7 +239,7 @@ func _restart_journey() -> void:
 	_set_planet("ocean", 20261128)
 
 func _show_question() -> void:
-	current_question = QUESTIONS[question_index % QUESTIONS.size()]
+	current_question = questions[question_index % questions.size()]
 	alarm_active = question_index == 0
 	alarm_light.visible = alarm_active
 	alarm_blink_elapsed = 0.0
@@ -235,6 +260,145 @@ func _choose(answer: Array) -> void:
 func _advance() -> void:
 	question_index += 1
 	_show_question()
+
+func _load_saved_story() -> void:
+	if not FileAccess.file_exists("user://story.json"):
+		return
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://story.json"))
+	if not saved is Array or saved.size() != DEFAULT_QUESTIONS.size():
+		return
+	for question_index_check in DEFAULT_QUESTIONS.size():
+		var entry: Variant = saved[question_index_check]
+		if not entry is Dictionary or typeof(entry.get("title")) != TYPE_STRING:
+			return
+		if not entry.get("answers") is Array or entry["answers"].size() != DEFAULT_QUESTIONS[question_index_check]["answers"].size():
+			return
+		for answer_index_check in entry["answers"].size():
+			var answer: Variant = entry["answers"][answer_index_check]
+			if not answer is Array or answer.size() != 4:
+				return
+			for value in answer:
+				if typeof(value) != TYPE_STRING:
+					return
+	questions = saved
+
+func _open_story_editor() -> void:
+	if is_instance_valid(editor_overlay):
+		return
+	alarm_active = false
+	alarm_light.visible = false
+	restart_button.visible = false
+	story_button.visible = false
+	editor_fields.clear()
+	editor_overlay = ColorRect.new()
+	editor_overlay.name = "StoryEditor"
+	editor_overlay.color = Color.BLACK
+	editor_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	editor_overlay.z_index = 10
+	add_child(editor_overlay)
+
+	var back_button := _editor_button("BACK", Vector2(14, 12), Vector2(64, 34), _close_story_editor)
+	var save_button := _editor_button("SAVE", Vector2(get_viewport_rect().size.x - 78, 12), Vector2(64, 34), _save_story_edits)
+	editor_overlay.add_child(back_button)
+	editor_overlay.add_child(save_button)
+
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = 24
+	scroll.offset_top = 58
+	scroll.offset_right = -24
+	scroll.offset_bottom = -14
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	editor_overlay.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	scroll.add_child(content)
+
+	for scene_index in questions.size():
+		var question: Dictionary = questions[scene_index]
+		_add_editor_caption(content, "SCENE %02d" % (scene_index + 1))
+		_add_editor_caption(content, "PROMPT")
+		_add_editor_field(content, question["title"], 76, scene_index, -1, "title")
+		for answer_index in question["answers"].size():
+			var answer: Array = question["answers"][answer_index]
+			_add_editor_caption(content, "CHOICE %02d" % (answer_index + 1))
+			_add_editor_field(content, answer[0], 38, scene_index, answer_index, "choice")
+			_add_editor_caption(content, "RESULT")
+			_add_editor_field(content, answer[3], 58, scene_index, answer_index, "result")
+
+func _editor_button(label_text: String, button_position: Vector2, button_size: Vector2, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = label_text
+	button.position = button_position
+	button.size = button_size
+	button.custom_minimum_size = button_size
+	button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", 8)
+	button.add_theme_color_override("font_color", Color.WHITE)
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_stylebox_override("normal", _flat_style())
+	button.add_theme_stylebox_override("hover", _flat_style())
+	button.add_theme_stylebox_override("pressed", _flat_style())
+	button.add_theme_stylebox_override("focus", _flat_style())
+	button.pressed.connect(action)
+	return button
+
+func _add_editor_caption(parent: VBoxContainer, caption: String) -> void:
+	var label := _label(8, Color("#91a7bb"))
+	label.text = caption
+	parent.add_child(label)
+
+func _add_editor_field(parent: VBoxContainer, value: String, height: float, scene_index: int, answer_index: int, field_name: String) -> void:
+	var field := TextEdit.new()
+	field.custom_minimum_size = Vector2(0, height)
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.text = value.to_upper()
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	field.add_theme_font_override("font", font)
+	field.add_theme_font_size_override("font_size", 9)
+	field.add_theme_color_override("font_color", Color("#f2f8ff"))
+	field.add_theme_color_override("caret_color", Color("#f2f8ff"))
+	field.add_theme_color_override("selection_color", Color("#244d71"))
+	field.add_theme_stylebox_override("normal", _editor_field_style(false))
+	field.add_theme_stylebox_override("focus", _editor_field_style(true))
+	parent.add_child(field)
+	editor_fields.append({"control": field, "scene": scene_index, "answer": answer_index, "field": field_name})
+
+func _editor_field_style(focused: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0, 0, 0, 0)
+	style.border_color = Color("#526779") if focused else Color("#263442")
+	style.set_border_width_all(0)
+	style.border_width_bottom = 1
+	style.set_content_margin_all(5)
+	return style
+
+func _save_story_edits() -> void:
+	for item in editor_fields:
+		var value := (item["control"] as TextEdit).text.strip_edges().to_upper()
+		var scene_index: int = item["scene"]
+		if item["field"] == "title":
+			questions[scene_index]["title"] = value
+		else:
+			var answer_index: int = item["answer"]
+			if item["field"] == "choice":
+				questions[scene_index]["answers"][answer_index][0] = value.replace("\n", " ")
+			else:
+				questions[scene_index]["answers"][answer_index][3] = value
+	var file := FileAccess.open("user://story.json", FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(questions, "\t"))
+	file.close()
+	_close_story_editor()
+
+func _close_story_editor() -> void:
+	if is_instance_valid(editor_overlay):
+		editor_overlay.queue_free()
+	editor_overlay = null
+	restart_button.visible = true
+	story_button.visible = true
 
 func _set_planet(kind: String, seed_value: int) -> void:
 	var holder := get_node("PlanetView/PlanetViewport/PlanetHolder")
