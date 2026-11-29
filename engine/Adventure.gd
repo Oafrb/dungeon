@@ -28,9 +28,9 @@ const DEFAULT_QUESTIONS := [
 	{
 		"title": "What do you check first?",
 		"answers": [
-			["COMMS", "Try the communications array.", "ocean", "A faint voice answers from an ocean world."],
-			["POWER", "Check the failing ship systems.", "lava", "The reactor surges beside a molten world."],
-			["WINDOW", "Look outside into the darkness.", "black_hole", "A black hole bends the stars beyond the glass."],
+			["COMMS", "Try the communications array.", "ocean", "The comms have failed. A living world's signal cuts through the static."],
+			["POWER", "Check the failing ship systems.", "lava", "Power is low and needs recharging. A molten world glows ahead."],
+			["WINDOW", "Look outside into the darkness.", "black_hole", "The window reveals a blank, empty black void. Then a singularity appears."],
 		],
 	},
 ]
