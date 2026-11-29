@@ -51,6 +51,9 @@ var current_planet: Control
 var current_planet_extent := 1.0
 var planet_viewport: SubViewport
 var last_layout_size := Vector2.ZERO
+var alarm_light: ColorRect
+var alarm_active := false
+var alarm_blink_elapsed := 0.0
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
@@ -87,6 +90,14 @@ func _build_interface() -> void:
 	planet_holder.name = "PlanetHolder"
 	planet_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	planet_viewport.add_child(planet_holder)
+	alarm_light = ColorRect.new()
+	alarm_light.name = "AlarmPixel"
+	alarm_light.size = Vector2(8, 8)
+	alarm_light.color = Color("#ffb347")
+	alarm_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	alarm_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm_light.visible = false
+	add_child(alarm_light)
 
 	var safe_area := MarginContainer.new()
 	safe_area.name = "SafeArea"
@@ -98,8 +109,8 @@ func _build_interface() -> void:
 	safe_area.anchor_top = 0.52
 	safe_area.add_theme_constant_override("margin_left", 0)
 	safe_area.add_theme_constant_override("margin_right", 0)
-	safe_area.add_theme_constant_override("margin_top", 14)
-	safe_area.add_theme_constant_override("margin_bottom", 12)
+	safe_area.add_theme_constant_override("margin_top", 8)
+	safe_area.add_theme_constant_override("margin_bottom", 8)
 	add_child(safe_area)
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -107,10 +118,10 @@ func _build_interface() -> void:
 	column.add_theme_constant_override("separation", 4)
 	safe_area.add_child(column)
 	story_label = _label(11, Color("#f2f8ff"))
-	story_label.custom_minimum_size = Vector2(0, 60)
+	story_label.custom_minimum_size = Vector2(0, 80)
 	story_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	story_label.max_lines_visible = 3
+	story_label.max_lines_visible = 4
 	story_label.clip_text = true
 	story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	column.add_child(story_label)
@@ -146,12 +157,18 @@ func _label(size: int, color: Color) -> Label:
 func _process(_delta: float) -> void:
 	if get_viewport_rect().size != last_layout_size:
 		_update_planet_viewport()
+	if alarm_active:
+		alarm_blink_elapsed += _delta
+		if alarm_blink_elapsed >= 0.28:
+			alarm_blink_elapsed = 0.0
+			alarm_light.visible = not alarm_light.visible
 
 func _update_planet_viewport() -> void:
 	var screen_size := get_viewport_rect().size
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		return
 	last_layout_size = screen_size
+	alarm_light.position = Vector2(roundi(screen_size.x * 0.5 - 4.0), roundi(screen_size.y * 0.2))
 	planet_viewport.size = Vector2i(
 		maxi(1, roundi(screen_size.x)),
 		maxi(1, roundi(screen_size.y))
@@ -176,6 +193,8 @@ func _type_button(button: Button, value: String) -> void:
 		await get_tree().create_timer(0.035).timeout
 
 func _show_start() -> void:
+	alarm_active = false
+	alarm_light.visible = false
 	story_label.text = ""
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
@@ -196,6 +215,9 @@ func _restart_journey() -> void:
 
 func _show_question() -> void:
 	current_question = QUESTIONS[question_index % QUESTIONS.size()]
+	alarm_active = question_index == 0
+	alarm_light.visible = alarm_active
+	alarm_blink_elapsed = 0.0
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
 	for answer in current_question["answers"]:
