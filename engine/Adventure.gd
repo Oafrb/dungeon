@@ -119,6 +119,22 @@ func _build_interface() -> void:
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation", 1)
 	column.add_child(choices)
+	var restart_button := Button.new()
+	restart_button.text = "X"
+	restart_button.position = Vector2(14, 14)
+	restart_button.size = Vector2(32, 32)
+	restart_button.custom_minimum_size = Vector2(32, 32)
+	restart_button.add_theme_font_override("font", font)
+	restart_button.add_theme_font_size_override("font_size", 10)
+	restart_button.add_theme_color_override("font_color", Color.WHITE)
+	restart_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	restart_button.add_theme_color_override("font_pressed_color", Color("#b8c9dc"))
+	restart_button.add_theme_stylebox_override("normal", _flat_style())
+	restart_button.add_theme_stylebox_override("hover", _flat_style())
+	restart_button.add_theme_stylebox_override("pressed", _flat_style())
+	restart_button.add_theme_stylebox_override("focus", _flat_style())
+	restart_button.pressed.connect(_restart_journey)
+	add_child(restart_button)
 
 func _label(size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -170,6 +186,13 @@ func _start_journey() -> void:
 		current_planet = null
 	question_index = 0
 	_show_question()
+
+func _restart_journey() -> void:
+	question_index = -1
+	world_index = 0
+	world_history.clear()
+	_show_start()
+	_set_planet("ocean", 20261128)
 
 func _show_question() -> void:
 	current_question = QUESTIONS[question_index % QUESTIONS.size()]
