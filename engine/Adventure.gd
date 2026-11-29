@@ -42,7 +42,7 @@ var current_planet: Control
 var current_planet_extent := 1.0
 var planet_viewport: SubViewport
 var last_layout_size := Vector2.ZERO
-var alarm_light: ColorRect
+var alarm_light: Control
 var alarm_active := false
 var alarm_blink_elapsed := 0.0
 var current_question: Dictionary
@@ -88,13 +88,46 @@ func _build_interface() -> void:
 	planet_holder.name = "PlanetHolder"
 	planet_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	planet_viewport.add_child(planet_holder)
-	alarm_light = ColorRect.new()
+	alarm_light = Control.new()
 	alarm_light.name = "AlarmPixel"
-	alarm_light.size = Vector2(8, 8)
-	alarm_light.color = Color("#ffb347")
-	alarm_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	alarm_light.size = Vector2(24, 24)
 	alarm_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alarm_light.visible = false
+	var outer_glow := ColorRect.new()
+	outer_glow.position = Vector2.ZERO
+	outer_glow.size = Vector2(24, 24)
+	outer_glow.color = Color(1.0, 0.48, 0.12, 0.08)
+	outer_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	outer_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm_light.add_child(outer_glow)
+	var inner_glow := ColorRect.new()
+	inner_glow.position = Vector2(4, 4)
+	inner_glow.size = Vector2(16, 16)
+	inner_glow.color = Color(1.0, 0.48, 0.12, 0.2)
+	inner_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	inner_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm_light.add_child(inner_glow)
+	var lens_frame := ColorRect.new()
+	lens_frame.position = Vector2(7, 7)
+	lens_frame.size = Vector2(10, 10)
+	lens_frame.color = Color("#b75d19")
+	lens_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	lens_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm_light.add_child(lens_frame)
+	var lens := ColorRect.new()
+	lens.position = Vector2(8, 8)
+	lens.size = Vector2(8, 8)
+	lens.color = Color("#ffb347")
+	lens.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm_light.add_child(lens)
+	var glass_glint := ColorRect.new()
+	glass_glint.position = Vector2(9, 9)
+	glass_glint.size = Vector2(3, 2)
+	glass_glint.color = Color("#fff0bd")
+	glass_glint.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	glass_glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm_light.add_child(glass_glint)
 	add_child(alarm_light)
 
 	var safe_area := MarginContainer.new()
@@ -184,7 +217,7 @@ func _update_planet_viewport() -> void:
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		return
 	last_layout_size = screen_size
-	alarm_light.position = Vector2(roundi(screen_size.x * 0.5 - 4.0), roundi(screen_size.y * 0.2))
+	alarm_light.position = Vector2(roundi(screen_size.x * 0.5 - 12.0), roundi(screen_size.y * 0.2))
 	planet_viewport.size = Vector2i(
 		maxi(1, roundi(screen_size.x)),
 		maxi(1, roundi(screen_size.y))
