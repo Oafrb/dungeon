@@ -407,7 +407,8 @@ func _on_ai_bridge_message(args: Array) -> void:
 			_set_planet(scene_key, seed_value)
 			var interpretation := str(message.get("meaning", ""))
 			var narration := str(message.get("narration", ""))
-			_type_text(story_label, "> " + interpretation + "\n\n> " + narration)
+			var reply_text := (interpretation + " " + narration).strip_edges()
+			_type_text(story_label, "> " + reply_text)
 			_clear_choices()
 			if question_index < questions.size() - 1:
 				_add_button("CONTINUE", _advance_question)
@@ -450,9 +451,9 @@ func _submit_ai_text() -> void:
 	ai_input.clear()
 	ai_input.editable = false
 	ai_button.text = "THINKING..."
-	_type_text(story_label, "> " + player_text + "\n\n> ...")
+	_type_text(story_label, "> ...")
 	var context := {
-		"rules": "You interpret a single-word answer to the current RPG question, choose the most fitting next visual scene from the allowed scene keys, and write a consistent short continuation. Use previous answers for continuity. Choose exactly one allowed key. Do not invent inventory, completed quests, or irreversible character changes. Return JSON only.",
+		"rules": "You are the narrator of a text adventure RPG. The player is trapped aboard a damaged spaceship drifting through deep space. Keep every event aboard the ship or seen through its windows and sensors; never say the player landed, escaped, or left the ship. Interpret the player's one-word answer to the current question and continue the story consistently using prior answers. Choose exactly one allowed visual scene; describe it as something the crew sees from the ship. Keep the combined meaning and narration to 20 words maximum. Do not invent inventory, completed quests, or permanent character changes. Return only the requested JSON.",
 		"question": current_question.get("title", ""),
 		"answer_word": player_text,
 		"previous_answer_words": world_history,

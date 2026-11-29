@@ -10,6 +10,10 @@ function report(type, extra = {}) {
 	if (typeof callback === "function") callback(JSON.stringify({ type, ...extra }));
 }
 
+function limitWords(value, limit) {
+	return String(value ?? "").trim().split(/\s+/).filter(Boolean).slice(0, limit).join(" ");
+}
+
 window.waywardSetGodotCallback = (godotCallback) => {
 	callback = godotCallback;
 };
@@ -48,7 +52,7 @@ window.waywardAI = {
 			const context = JSON.parse(serializedContext);
 			const userMessage = JSON.stringify(context);
 			const messages = [
-				{ role: "system", content: `${context.rules} Keep meaning under 12 words and narration under 35 words. Output a complete JSON object.` },
+				{ role: "system", content: `${context.rules} Keep meaning to 4 words or fewer. Keep the combined meaning and narration to 20 words maximum. Keep narration concise. Output a complete JSON object.` },
 				{ role: "user", content: userMessage },
 			];
 			const result = await engine.chat.completions.create({
@@ -80,6 +84,9 @@ window.waywardAI = {
 			const output = JSON.parse(outputText);
 			const allowedScenes = context.allowed_scene_keys;
 			if (!allowedScenes.includes(output.scene)) throw new Error("The model selected an unavailable scene. Please try again.");
+			output.meaning = limitWords(output.meaning, 4);
+			const meaningWordCount = output.meaning ? output.meaning.split(/\s+/).length : 0;
+			output.narration = limitWords(output.narration, 20 - meaningWordCount);
 			report("reply", { ...output, word: context.answer_word });
 		} catch (error) {
 			report("error", { text: error instanceof Error ? error.message : String(error) });
