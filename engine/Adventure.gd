@@ -204,7 +204,7 @@ func _build_interface() -> void:
 	ai_row.add_theme_constant_override("separation", 4)
 	column.add_child(ai_row)
 	ai_input = LineEdit.new()
-	ai_input.placeholder_text = "ONE WORD"
+	ai_input.placeholder_text = "> ENTER TEXT..."
 	ai_input.max_length = 24
 	ai_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ai_input.custom_minimum_size = Vector2(0, 34)
@@ -212,10 +212,13 @@ func _build_interface() -> void:
 	ai_input.add_theme_font_size_override("font_size", 8)
 	ai_input.add_theme_color_override("font_color", Color("#f2f8ff"))
 	ai_input.add_theme_color_override("font_placeholder_color", Color("#91a7bb"))
-	ai_input.add_theme_stylebox_override("normal", _editor_field_style(false))
-	ai_input.add_theme_stylebox_override("focus", _editor_field_style(true))
+	var input_style := StyleBoxEmpty.new()
+	ai_input.add_theme_stylebox_override("normal", input_style)
+	ai_input.add_theme_stylebox_override("focus", input_style)
+	ai_input.add_theme_stylebox_override("read_only", input_style)
 	ai_input.editable = false
 	ai_input.text_submitted.connect(_on_ai_text_submitted)
+	ai_input.text_changed.connect(_on_ai_input_changed)
 	ai_row.add_child(ai_input)
 	ai_send_button = Button.new()
 	ai_send_button.text = "SEND"
@@ -397,6 +400,14 @@ func _on_ai_bridge_message(args: Array) -> void:
 func _on_ai_text_submitted(_value: String) -> void:
 	_submit_ai_text()
 
+func _on_ai_input_changed(value: String) -> void:
+	var uppercase_value := value.to_upper()
+	if uppercase_value == value:
+		return
+	var caret_position := ai_input.caret_column
+	ai_input.text = uppercase_value
+	ai_input.caret_column = mini(caret_position, uppercase_value.length())
+
 func _submit_ai_text() -> void:
 	var player_text := ai_input.text.strip_edges()
 	if not ai_ready or ai_waiting or player_text.is_empty():
@@ -460,7 +471,7 @@ func _show_question() -> void:
 	alarm_pulse_elapsed = 0.0
 	if alarm_active:
 		_update_alarm_beam()
-	ai_input.editable = ai_ready
+	ai_input.editable = true
 	ai_send_button.disabled = not ai_ready
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
