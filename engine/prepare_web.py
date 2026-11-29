@@ -41,8 +41,14 @@ def main() -> None:
 	page_path.write_text(page, encoding="utf-8", newline="\n")
 
 	worker = worker_path.read_text(encoding="utf-8")
-	if 'const CACHED_FILES = ["ai_web_bridge.js",' not in worker:
-		worker = worker.replace("const CACHED_FILES = [", 'const CACHED_FILES = ["ai_web_bridge.js",', 1)
+	def add_bridge_to_cache(match: re.Match[str]) -> str:
+		cached_files = re.findall(r'"[^"]+"', match.group(1))
+		cached_files = [item for item in cached_files if item != '"ai_web_bridge.js"']
+		cached_files.insert(cached_files.index('"index.html"') + 1, '"ai_web_bridge.js"')
+		return "const CACHED_FILES = [" + ",".join(cached_files) + "];"
+	worker, cache_count = re.subn(r"const CACHED_FILES = \[([^\]]*)\];", add_bridge_to_cache, worker, count=1)
+	if cache_count != 1:
+		raise RuntimeError("Could not add the AI bridge to the service-worker cache")
 	old_install = "event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)));"
 	new_install = "event.waitUntil(Promise.all([caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)), self.skipWaiting()]));"
 	if old_install in worker:

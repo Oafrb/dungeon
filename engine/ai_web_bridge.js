@@ -55,13 +55,35 @@ window.waywardAI = {
 			];
 			const result = await engine.chat.completions.create({
 				messages,
-				temperature: 0.8,
-				max_tokens: 150,
+				temperature: 0.35,
+				max_tokens: 110,
+				response_format: {
+					type: "json_object",
+					schema: JSON.stringify({
+						type: "object",
+						properties: {
+							scene: {
+								type: "string",
+								enum: ["ocean", "dry", "islands", "barren", "gas", "layered_gas", "ice", "lava", "asteroid", "black_hole", "galaxy", "star"],
+							},
+							meaning: { type: "string" },
+							narration: { type: "string" },
+						},
+						required: ["scene", "meaning", "narration"],
+						additionalProperties: false,
+					}),
+				},
 			});
-			const text = result.choices?.[0]?.message?.content?.trim() || "The silence stretches. Try another action.";
-			conversation.push({ role: "user", content: userMessage }, { role: "assistant", content: text });
-			if (conversation.length > 12) conversation = conversation.slice(-12);
-			report("reply", { text });
+			const outputText = result.choices?.[0]?.message?.content?.trim() || "";
+			const output = JSON.parse(outputText);
+			const allowedScenes = context.allowed_scene_keys;
+			if (!allowedScenes.includes(output.scene)) throw new Error("The model selected an unavailable scene. Please try again.");
+			conversation.push(
+				{ role: "user", content: userMessage },
+				{ role: "assistant", content: outputText },
+			);
+			if (conversation.length > 8) conversation = conversation.slice(-8);
+			report("reply", { ...output, word: context.answer_word });
 		} catch (error) {
 			report("error", { text: error instanceof Error ? error.message : String(error) });
 		}
