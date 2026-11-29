@@ -43,8 +43,11 @@ var current_planet_extent := 1.0
 var planet_viewport: SubViewport
 var last_layout_size := Vector2.ZERO
 var alarm_light: Control
+var alarm_outer_beam: Polygon2D
+var alarm_inner_beam: Polygon2D
 var alarm_active := false
 var alarm_blink_elapsed := 0.0
+var alarm_sweep_elapsed := 0.0
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
@@ -88,46 +91,29 @@ func _build_interface() -> void:
 	planet_holder.name = "PlanetHolder"
 	planet_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	planet_viewport.add_child(planet_holder)
+	alarm_outer_beam = Polygon2D.new()
+	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.12)
+	alarm_outer_beam.antialiased = false
+	alarm_outer_beam.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	alarm_outer_beam.visible = false
+	add_child(alarm_outer_beam)
+	alarm_inner_beam = Polygon2D.new()
+	alarm_inner_beam.color = Color(1.0, 0.82, 0.48, 0.09)
+	alarm_inner_beam.antialiased = false
+	alarm_inner_beam.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	alarm_inner_beam.visible = false
+	add_child(alarm_inner_beam)
 	alarm_light = Control.new()
 	alarm_light.name = "AlarmPixel"
-	alarm_light.size = Vector2(24, 24)
+	alarm_light.size = Vector2(8, 8)
 	alarm_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alarm_light.visible = false
-	var outer_glow := ColorRect.new()
-	outer_glow.position = Vector2.ZERO
-	outer_glow.size = Vector2(24, 24)
-	outer_glow.color = Color(1.0, 0.48, 0.12, 0.08)
-	outer_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	outer_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alarm_light.add_child(outer_glow)
-	var inner_glow := ColorRect.new()
-	inner_glow.position = Vector2(4, 4)
-	inner_glow.size = Vector2(16, 16)
-	inner_glow.color = Color(1.0, 0.48, 0.12, 0.2)
-	inner_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	inner_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alarm_light.add_child(inner_glow)
-	var lens_frame := ColorRect.new()
-	lens_frame.position = Vector2(7, 7)
-	lens_frame.size = Vector2(10, 10)
-	lens_frame.color = Color("#b75d19")
-	lens_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	lens_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alarm_light.add_child(lens_frame)
-	var lens := ColorRect.new()
-	lens.position = Vector2(8, 8)
-	lens.size = Vector2(8, 8)
-	lens.color = Color("#ffb347")
-	lens.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alarm_light.add_child(lens)
-	var glass_glint := ColorRect.new()
-	glass_glint.position = Vector2(9, 9)
-	glass_glint.size = Vector2(3, 2)
-	glass_glint.color = Color("#fff0bd")
-	glass_glint.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	glass_glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alarm_light.add_child(glass_glint)
+	var alarm_pixel := ColorRect.new()
+	alarm_pixel.size = Vector2(8, 8)
+	alarm_pixel.color = Color("#ffb347")
+	alarm_pixel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	alarm_pixel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm_light.add_child(alarm_pixel)
 	add_child(alarm_light)
 
 	var safe_area := MarginContainer.new()
@@ -208,22 +194,54 @@ func _process(_delta: float) -> void:
 			story_button.position.x = get_viewport_rect().size.x - 72
 	if alarm_active:
 		alarm_blink_elapsed += _delta
+		alarm_sweep_elapsed += _delta
 		if alarm_blink_elapsed >= 0.28:
 			alarm_blink_elapsed = 0.0
 			alarm_light.visible = not alarm_light.visible
+		_update_alarm_beam()
 
 func _update_planet_viewport() -> void:
 	var screen_size := get_viewport_rect().size
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		return
 	last_layout_size = screen_size
-	alarm_light.position = Vector2(roundi(screen_size.x * 0.5 - 12.0), roundi(screen_size.y * 0.2))
+	if alarm_active:
+		_update_alarm_beam()
 	planet_viewport.size = Vector2i(
 		maxi(1, roundi(screen_size.x)),
 		maxi(1, roundi(screen_size.y))
 	)
 	if is_instance_valid(current_planet):
 		_position_planet()
+
+func _update_alarm_beam() -> void:
+	var screen_size := get_viewport_rect().size
+	var sweep_center := screen_size.x * (0.5 + 0.42 * sin(alarm_sweep_elapsed * 0.9))
+	var source_x := roundi(sweep_center / 8.0) * 8.0
+	var source_y := roundi(screen_size.y * 0.2 / 8.0) * 8.0
+	alarm_light.position = Vector2(source_x - 4.0, source_y - 4.0)
+	var depth := screen_size.y * 0.65
+	alarm_outer_beam.polygon = _cone_points(source_x, source_y, screen_size.x * 0.54, depth)
+	alarm_inner_beam.polygon = _cone_points(source_x, source_y, screen_size.x * 0.3, depth * 0.82)
+	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.12 if alarm_light.visible else 0.045)
+	alarm_inner_beam.color = Color(1.0, 0.82, 0.48, 0.09 if alarm_light.visible else 0.025)
+
+func _cone_points(center_x: float, start_y: float, max_half_width: float, depth: float) -> PackedVector2Array:
+	var steps := maxi(1, floori(depth / 8.0))
+	var left_edge := PackedVector2Array()
+	var right_edge := PackedVector2Array()
+	for step in range(steps + 1):
+		var progress := float(step) / float(steps)
+		var y := roundi((start_y + step * 8.0) / 8.0) * 8.0
+		var half_width := 4.0 + floorf(max_half_width * progress / 8.0) * 8.0
+		left_edge.append(Vector2(center_x - half_width, y))
+		right_edge.append(Vector2(center_x + half_width, y))
+	var points := PackedVector2Array()
+	for point in left_edge:
+		points.append(point)
+	for index in range(right_edge.size() - 1, -1, -1):
+		points.append(right_edge[index])
+	return points
 
 func _type_text(label: Label, value: String) -> void:
 	story_text_generation += 1
@@ -246,6 +264,8 @@ func _type_button(button: Button, value: String) -> void:
 func _show_start() -> void:
 	alarm_active = false
 	alarm_light.visible = false
+	alarm_outer_beam.visible = false
+	alarm_inner_beam.visible = false
 	story_label.text = ""
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
@@ -268,7 +288,12 @@ func _show_question() -> void:
 	current_question = questions[question_index % questions.size()]
 	alarm_active = question_index == 0
 	alarm_light.visible = alarm_active
+	alarm_outer_beam.visible = alarm_active
+	alarm_inner_beam.visible = alarm_active
 	alarm_blink_elapsed = 0.0
+	alarm_sweep_elapsed = 0.0
+	if alarm_active:
+		_update_alarm_beam()
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
 	for answer in current_question["answers"]:
@@ -312,6 +337,8 @@ func _open_story_editor() -> void:
 		return
 	alarm_active = false
 	alarm_light.visible = false
+	alarm_outer_beam.visible = false
+	alarm_inner_beam.visible = false
 	restart_button.visible = false
 	story_button.visible = false
 	editor_fields.clear()
