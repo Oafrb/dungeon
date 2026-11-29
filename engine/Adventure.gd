@@ -18,12 +18,11 @@ const PLANETS := {
 
 const QUESTIONS := [
 	{
-		"title": "A signal flickers in the dark.",
+		"title": "You awaken from a slumber. Blaring alarm lights flash. Do you feel panicked, scared, or rested?",
 		"answers": [
-			["LISTEN", "Try to understand who is calling.", "ocean", "A living ocean answers your signal."],
-			["GATHER", "Look for what could keep the ship alive.", "islands", "Mineral rich islands turn in the starlight."],
-			["VENTURE", "Follow the signal beyond the charted sky.", "black_hole", "A black hole bends the route into the unknown."],
-			["WANDER", "Let the current carry you somewhere new.", "asteroid", "A drifting asteroid field crosses your path."],
+			["PANICKED", "", "asteroid", "You launch into an asteroid field."],
+			["SCARED", "", "ice", "You drift toward a silent ice world."],
+			["RESTED", "", "ocean", "A calm ocean world appears beyond the alarm lights."],
 		],
 	},
 	{
@@ -108,10 +107,10 @@ func _build_interface() -> void:
 	column.add_theme_constant_override("separation", 4)
 	safe_area.add_child(column)
 	story_label = _label(11, Color("#f2f8ff"))
-	story_label.custom_minimum_size = Vector2(0, 36)
+	story_label.custom_minimum_size = Vector2(0, 60)
 	story_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	story_label.max_lines_visible = 2
+	story_label.max_lines_visible = 3
 	story_label.clip_text = true
 	story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	column.add_child(story_label)
@@ -166,6 +165,9 @@ func _show_start() -> void:
 	_add_button("START JOURNEY", _start_journey)
 
 func _start_journey() -> void:
+	if is_instance_valid(current_planet):
+		current_planet.queue_free()
+		current_planet = null
 	question_index = 0
 	_show_question()
 
