@@ -6,6 +6,12 @@ Wayward is a mobile-first text adventure powered by the original [PixelPlanets G
 
 The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star scenes. The answer choices in `engine/Adventure.gd` determine which scene appears. Each answer and route produces a new seed, so the game is not limited to exported planet images.
 
+## Experimental local AI
+
+In the web build, players can tap **AI 700MB** to load the Llama 3.2 1B Instruct model in their browser using WebLLM. Its model files total about 705 MB; runtime memory use is estimated at 879 MB. The model runs on the player's device; the game does not send prompts to an AI server. The first load requires a supported browser with WebGPU (WebLLM lists Safari 18+ on iOS). Model files are cached by the browser when possible. Devices without WebGPU cannot use this experimental feature.
+
+The model only narrates responses to typed actions. Game state remains controlled by the game. The prompt and recent conversation are passed to the model for each reply. `engine/ai_web_bridge.js` contains the browser bridge; `engine/prepare_web.py` copies it into the export and injects it into the HTML page.
+
 ## Font and licenses
 
 The game uses QuinqueFive from GGBotNet, licensed under the SIL Open Font License 1.1; the included `engine/QuinqueFive-OFL.txt` contains its license. PixelPlanets remains under its original MIT license in `engine/LICENSE`.

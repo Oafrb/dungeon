@@ -10,6 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 WEB = REPO / "web-build"
+AI_BRIDGE = Path(__file__).resolve().parent / "ai_web_bridge.js"
 
 
 def main() -> None:
@@ -18,6 +19,11 @@ def main() -> None:
 	worker_path = WEB / "index.service.worker.js"
 
 	page = page_path.read_text(encoding="utf-8")
+	bridge_target = WEB / "ai_web_bridge.js"
+	shutil.copyfile(AI_BRIDGE, bridge_target)
+	bridge_tag = '<script type="module" src="ai_web_bridge.js"></script>'
+	if bridge_tag not in page:
+		page = page.replace("\t\t<script src=\"index.js\"></script>", f"\t\t{bridge_tag}\n\t\t<script src=\"index.js\"></script>", 1)
 	pack = pack_path.read_bytes()
 	versioned_pack = f"wayward-{hashlib.sha256(pack).hexdigest()[:12]}.pck"
 	for previous_pack in WEB.glob("wayward-*.pck"):
@@ -25,16 +31,18 @@ def main() -> None:
 			previous_pack.unlink()
 	shutil.copyfile(pack_path, WEB / versioned_pack)
 	page, count = re.subn(
-		r'("executable":"index",)',
-		rf'\1"mainPack":"{versioned_pack}",',
+		r'("executable":"index")(?:,"mainPack":"[^"]+")*',
+		rf'\1,"mainPack":"{versioned_pack}"',
 		page,
 		count=1,
 	)
 	if count != 1:
-		raise RuntimeError("Could not add the versioned PCK name to GODOT_CONFIG")
+		raise RuntimeError("Could not set the versioned PCK name in GODOT_CONFIG")
 	page_path.write_text(page, encoding="utf-8", newline="\n")
 
 	worker = worker_path.read_text(encoding="utf-8")
+	if 'const CACHED_FILES = ["ai_web_bridge.js",' not in worker:
+		worker = worker.replace("const CACHED_FILES = [", 'const CACHED_FILES = ["ai_web_bridge.js",', 1)
 	old_install = "event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)));"
 	new_install = "event.waitUntil(Promise.all([caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)), self.skipWaiting()]));"
 	if old_install in worker:
