@@ -54,7 +54,9 @@ var restart_button: Button
 var story_button: Button
 var ai_button: Button
 var ai_input: LineEdit
-var ai_send_button: Button
+var ai_input_wrapper: Control
+var ai_caret_label: Label
+var ai_caret_blink_elapsed := 0.0
 var ai_ready := false
 var ai_waiting := false
 var ai_callback
@@ -201,17 +203,27 @@ func _build_interface() -> void:
 	add_child(ai_button)
 	var ai_row := HBoxContainer.new()
 	ai_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ai_row.add_theme_constant_override("separation", 4)
+	ai_row.add_theme_constant_override("separation", 3)
 	column.add_child(ai_row)
+	var prompt_label := _label(11, Color("#f2f8ff"))
+	prompt_label.text = ">"
+	prompt_label.custom_minimum_size = Vector2(12, 34)
+	prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ai_row.add_child(prompt_label)
+	ai_input_wrapper = Control.new()
+	ai_input_wrapper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ai_input_wrapper.custom_minimum_size = Vector2(0, 34)
+	ai_row.add_child(ai_input_wrapper)
 	ai_input = LineEdit.new()
-	ai_input.placeholder_text = "> ENTER TEXT..."
+	ai_input.placeholder_text = "ENTER TEXT..."
 	ai_input.max_length = 24
-	ai_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ai_input.custom_minimum_size = Vector2(0, 34)
+	ai_input.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ai_input.add_theme_font_override("font", font)
-	ai_input.add_theme_font_size_override("font_size", 8)
+	ai_input.add_theme_font_size_override("font_size", 11)
 	ai_input.add_theme_color_override("font_color", Color("#f2f8ff"))
 	ai_input.add_theme_color_override("font_placeholder_color", Color("#91a7bb"))
+	ai_input.add_theme_color_override("caret_color", Color(0, 0, 0, 0))
+	ai_input.caret_blink = false
 	var input_style := StyleBoxEmpty.new()
 	ai_input.add_theme_stylebox_override("normal", input_style)
 	ai_input.add_theme_stylebox_override("focus", input_style)
@@ -219,20 +231,14 @@ func _build_interface() -> void:
 	ai_input.editable = false
 	ai_input.text_submitted.connect(_on_ai_text_submitted)
 	ai_input.text_changed.connect(_on_ai_input_changed)
-	ai_row.add_child(ai_input)
-	ai_send_button = Button.new()
-	ai_send_button.text = "SEND"
-	ai_send_button.custom_minimum_size = Vector2(54, 34)
-	ai_send_button.add_theme_font_override("font", font)
-	ai_send_button.add_theme_font_size_override("font_size", 7)
-	ai_send_button.add_theme_color_override("font_color", Color.WHITE)
-	ai_send_button.add_theme_stylebox_override("normal", _flat_style())
-	ai_send_button.add_theme_stylebox_override("hover", _flat_style())
-	ai_send_button.add_theme_stylebox_override("pressed", _flat_style())
-	ai_send_button.add_theme_stylebox_override("focus", _flat_style())
-	ai_send_button.disabled = true
-	ai_send_button.pressed.connect(_submit_ai_text)
-	ai_row.add_child(ai_send_button)
+	ai_input_wrapper.add_child(ai_input)
+	ai_caret_label = _label(11, Color("#f2f8ff"))
+	ai_caret_label.text = "_"
+	ai_caret_label.custom_minimum_size = Vector2(0, 34)
+	ai_caret_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ai_caret_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ai_caret_label.visible = false
+	ai_input_wrapper.add_child(ai_caret_label)
 
 func _label(size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -241,7 +247,7 @@ func _label(size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	return label
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if get_viewport_rect().size != last_layout_size:
 		_update_planet_viewport()
 		if is_instance_valid(story_button):
@@ -249,8 +255,26 @@ func _process(_delta: float) -> void:
 		if is_instance_valid(ai_button):
 			ai_button.position.x = get_viewport_rect().size.x - 158
 	if alarm_active:
-		alarm_pulse_elapsed += _delta
+		alarm_pulse_elapsed += delta
 		_update_alarm_brightness()
+	_update_ai_caret(delta)
+
+func _update_ai_caret(delta: float) -> void:
+	if not is_instance_valid(ai_input) or not is_instance_valid(ai_caret_label):
+		return
+	if not ai_input.has_focus() or not ai_input.editable or ai_waiting:
+		ai_caret_blink_elapsed = 0.0
+		ai_caret_label.visible = false
+		return
+	ai_caret_blink_elapsed += delta
+	if ai_caret_blink_elapsed >= 0.5:
+		ai_caret_blink_elapsed = 0.0
+		ai_caret_label.visible = not ai_caret_label.visible
+	var caret_column := mini(ai_input.caret_column, ai_input.text.length())
+	var first_visible_column := mini(floori(ai_input.get_scroll_offset()), caret_column)
+	var visible_prefix := ai_input.text.substr(first_visible_column, caret_column - first_visible_column)
+	var caret_x := font.get_string_size(visible_prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	ai_caret_label.position = Vector2(caret_x, 0)
 
 func _update_planet_viewport() -> void:
 	var screen_size := get_viewport_rect().size
@@ -329,7 +353,6 @@ func _show_start() -> void:
 	story_label.text = ""
 	current_question = {}
 	ai_input.editable = false
-	ai_send_button.disabled = true
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
 	_update_ai_controls()
@@ -362,18 +385,15 @@ func _on_ai_bridge_message(args: Array) -> void:
 			ai_ready = true
 			ai_button.text = "AI READY"
 			ai_input.editable = question_index >= 0
-			ai_send_button.disabled = question_index < 0
 			if question_index >= 0:
 				ai_input.grab_focus()
 		"reply":
 			ai_waiting = false
 			ai_input.editable = false
-			ai_send_button.disabled = true
 			ai_button.text = "AI READY"
 			var scene_key := str(message.get("scene", ""))
 			if not PLANETS.has(scene_key):
 				ai_input.editable = true
-				ai_send_button.disabled = false
 				_type_text(story_label, "> AI returned an unknown scene. Please try again.")
 				return
 			world_history.append(str(message.get("word", "")))
@@ -393,7 +413,6 @@ func _on_ai_bridge_message(args: Array) -> void:
 			ai_button.disabled = false
 			ai_button.text = "AI RETRY"
 			ai_input.editable = ai_ready
-			ai_send_button.disabled = not ai_ready
 			_type_text(story_label, "> AI ERROR: " + str(message.get("text", "Unable to load local AI.")))
 	_update_ai_controls()
 
@@ -403,14 +422,21 @@ func _on_ai_text_submitted(_value: String) -> void:
 func _on_ai_input_changed(value: String) -> void:
 	var uppercase_value := value.to_upper()
 	if uppercase_value == value:
+		ai_caret_blink_elapsed = 0.0
+		ai_caret_label.visible = true
 		return
 	var caret_position := ai_input.caret_column
 	ai_input.text = uppercase_value
 	ai_input.caret_column = mini(caret_position, uppercase_value.length())
+	ai_caret_blink_elapsed = 0.0
+	ai_caret_label.visible = true
 
 func _submit_ai_text() -> void:
 	var player_text := ai_input.text.strip_edges()
-	if not ai_ready or ai_waiting or player_text.is_empty():
+	if ai_waiting or player_text.is_empty():
+		return
+	if not ai_ready:
+		_type_text(story_label, "> LOAD AI BEFORE SENDING.")
 		return
 	var word_check := RegEx.new()
 	word_check.compile("^[\\p{L}\\p{N}]+(?:[-'’][\\p{L}\\p{N}]+)*$")
@@ -420,7 +446,6 @@ func _submit_ai_text() -> void:
 	ai_waiting = true
 	ai_input.clear()
 	ai_input.editable = false
-	ai_send_button.disabled = true
 	ai_button.text = "THINKING..."
 	_type_text(story_label, "> " + player_text + "\n\n> ...")
 	var context := {
@@ -472,7 +497,6 @@ func _show_question() -> void:
 	if alarm_active:
 		_update_alarm_beam()
 	ai_input.editable = true
-	ai_send_button.disabled = not ai_ready
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
 
