@@ -145,7 +145,7 @@ func _update_planet_viewport() -> void:
 
 func _type_text(label: Label, value: String) -> void:
 	label.text = ""
-	for character in value:
+	for character in value.to_upper():
 		if not is_instance_valid(label):
 			return
 		label.text += character
