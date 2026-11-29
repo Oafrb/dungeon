@@ -26,12 +26,11 @@ const DEFAULT_QUESTIONS := [
 		],
 	},
 	{
-		"title": "The ship asks what comes next.",
+		"title": "What do you check first?",
 		"answers": [
-			["MAKE PEACE", "Answer the faint life signs below.", "ocean", "New life stirs beneath the blue clouds."],
-			["PROSPECT", "Scan the bright seams under the crust.", "barren", "A quiet mineral world glints in your scanner."],
-			["GO FURTHER", "Take the route around the impossible.", "galaxy", "A whole galaxy opens beyond the event horizon."],
-			["KEEP MOVING", "Land wherever the drive takes you.", "ice", "A distant ice world rises through the dark."],
+			["COMMS", "Try the communications array.", "ocean", "A faint voice answers from an ocean world."],
+			["POWER", "Check the failing ship systems.", "lava", "The reactor surges beside a molten world."],
+			["WINDOW", "Look outside into the darkness.", "black_hole", "A black hole bends the stars beyond the glass."],
 		],
 	},
 	{
