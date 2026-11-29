@@ -20,9 +20,9 @@ const DEFAULT_QUESTIONS := [
 	{
 		"title": "You awaken from a slumber. Blaring alarm lights flash. Do you feel panicked, scared, or rested?",
 		"answers": [
-			["PANICKED", "", "asteroid", "You launch into an asteroid field."],
-			["SCARED", "", "ice", "You drift toward a silent ice world."],
-			["RESTED", "", "ocean", "A calm ocean world appears beyond the alarm lights."],
+			["PANICKED", "", "asteroid", ""],
+			["SCARED", "", "ice", ""],
+			["RESTED", "", "ocean", ""],
 		],
 	},
 	{
@@ -31,15 +31,6 @@ const DEFAULT_QUESTIONS := [
 			["COMMS", "Try the communications array.", "ocean", "A faint voice answers from an ocean world."],
 			["POWER", "Check the failing ship systems.", "lava", "The reactor surges beside a molten world."],
 			["WINDOW", "Look outside into the darkness.", "black_hole", "A black hole bends the stars beyond the glass."],
-		],
-	},
-	{
-		"title": "A new horizon takes shape.",
-		"answers": [
-			["NURTURE", "Search for a place to build a home.", "dry", "A dry world waits for its first green season."],
-			["CLAIM", "Follow the energy beneath the surface.", "lava", "A volcanic world burns with useful energy."],
-			["OBSERVE", "Study the giant in the distance.", "layered_gas", "A vast gas giant rolls in painted bands."],
-			["SHELTER", "Head toward the nearest warm light.", "star", "A young star floods the viewport with color."],
 		],
 	},
 ]
@@ -63,6 +54,7 @@ var editor_overlay: ColorRect
 var editor_fields: Array[Dictionary] = []
 var font: Font
 var world_history: Array[String] = []
+var story_text_generation := 0
 
 func _ready() -> void:
 	font = load("res://QuinqueFive.ttf")
@@ -201,9 +193,11 @@ func _update_planet_viewport() -> void:
 		_position_planet()
 
 func _type_text(label: Label, value: String) -> void:
+	story_text_generation += 1
+	var generation := story_text_generation
 	label.text = ""
 	for character in value.to_upper():
-		if not is_instance_valid(label):
+		if not is_instance_valid(label) or generation != story_text_generation:
 			return
 		label.text += character
 		await get_tree().create_timer(0.035).timeout
@@ -248,17 +242,16 @@ func _show_question() -> void:
 		_add_button(answer[0], func(): _choose(answer))
 
 func _choose(answer: Array) -> void:
+	world_history.append(answer[0])
+	if question_index < questions.size() - 1:
+		question_index += 1
+		_show_question()
+		return
 	world_index += 1
 	var seed_value := absi(hash("%s:%s:%s:%d" % [world_history, answer[0], answer[2], world_index]))
-	world_history.append(answer[0])
 	_set_planet(answer[2], seed_value)
-	_type_text(story_label, "> " + answer[3])
+	_type_text(story_label, "> " + answer[3] + "\n\n> GAME OVER")
 	_clear_choices()
-	_add_button("CONTINUE", func(): _advance())
-
-func _advance() -> void:
-	question_index += 1
-	_show_question()
 
 func _load_saved_story() -> void:
 	if not FileAccess.file_exists("user://story.json"):
@@ -323,8 +316,9 @@ func _open_story_editor() -> void:
 			var answer: Array = question["answers"][answer_index]
 			_add_editor_caption(content, "CHOICE %02d" % (answer_index + 1))
 			_add_editor_field(content, answer[0], 38, scene_index, answer_index, "choice")
-			_add_editor_caption(content, "RESULT")
-			_add_editor_field(content, answer[3], 58, scene_index, answer_index, "result")
+			if scene_index == questions.size() - 1:
+				_add_editor_caption(content, "RESULT")
+				_add_editor_field(content, answer[3], 58, scene_index, answer_index, "result")
 
 func _editor_button(label_text: String, button_position: Vector2, button_size: Vector2, action: Callable) -> Button:
 	var button := Button.new()
