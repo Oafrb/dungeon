@@ -69,6 +69,10 @@ var story_text_generation := 0
 
 func _ready() -> void:
 	font = load("res://QuinqueFive.ttf")
+	ai_ready = OS.has_feature("web")
+	if ai_ready:
+		ai_callback = JavaScriptBridge.create_callback(_on_ai_bridge_message)
+		JavaScriptBridge.get_interface("window").waywardSetGodotCallback(ai_callback)
 	questions = DEFAULT_QUESTIONS.duplicate(true)
 	_load_saved_story()
 	_build_interface()
@@ -188,7 +192,7 @@ func _build_interface() -> void:
 	story_button.pressed.connect(_open_story_editor)
 	add_child(story_button)
 	ai_button = Button.new()
-	ai_button.text = "AI 700MB"
+	ai_button.text = "GROQ API"
 	ai_button.position = Vector2(get_viewport_rect().size.x - 158, 14)
 	ai_button.size = Vector2(78, 32)
 	ai_button.custom_minimum_size = Vector2(78, 32)
@@ -200,7 +204,7 @@ func _build_interface() -> void:
 	ai_button.add_theme_stylebox_override("hover", _flat_style())
 	ai_button.add_theme_stylebox_override("pressed", _flat_style())
 	ai_button.add_theme_stylebox_override("focus", _flat_style())
-	ai_button.pressed.connect(_load_ai)
+	ai_button.disabled = true
 	add_child(ai_button)
 	var ai_row := HBoxContainer.new()
 	ai_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -358,19 +362,6 @@ func _show_start() -> void:
 	_add_button("START JOURNEY", _start_journey)
 	_update_ai_controls()
 
-func _load_ai() -> void:
-	if ai_ready or ai_waiting:
-		return
-	if not OS.has_feature("web"):
-		ai_button.text = "WEB ONLY"
-		return
-	ai_waiting = true
-	ai_button.disabled = true
-	ai_button.text = "CHECKING..."
-	ai_callback = JavaScriptBridge.create_callback(_on_ai_bridge_message)
-	JavaScriptBridge.get_interface("window").waywardSetGodotCallback(ai_callback)
-	JavaScriptBridge.get_interface("window").waywardAI.load()
-
 func _on_ai_bridge_message(args: Array) -> void:
 	if args.is_empty():
 		return
@@ -378,20 +369,10 @@ func _on_ai_bridge_message(args: Array) -> void:
 	if not message is Dictionary:
 		return
 	match str(message.get("type", "")):
-		"progress":
-			var percent := int(float(message.get("progress", 0.0)) * 100.0)
-			ai_button.text = "AI %d%%" % percent
-		"ready":
-			ai_waiting = false
-			ai_ready = true
-			ai_button.text = "AI READY"
-			ai_input.editable = question_index >= 0
-			if question_index >= 0:
-				ai_input.grab_focus()
 		"reply":
 			ai_waiting = false
 			ai_input.editable = false
-			ai_button.text = "AI READY"
+			ai_button.text = "GROQ API"
 			var scene_key := str(message.get("scene", ""))
 			if not PLANETS.has(scene_key):
 				ai_input.editable = ai_ready
@@ -417,12 +398,12 @@ func _on_ai_bridge_message(args: Array) -> void:
 		"error":
 			ai_waiting = false
 			ai_button.disabled = false
-			ai_button.text = "AI RETRY"
+			ai_button.text = "GROQ API"
 			ai_input.editable = ai_ready
 			ai_input.text = ai_pending_answer
 			ai_input.caret_column = ai_input.text.length()
 			ai_input.grab_focus()
-			_type_text(story_label, "> AI ERROR: " + str(message.get("text", "Unable to load local AI.")))
+			_type_text(story_label, "> AI ERROR: " + str(message.get("text", "The story service is unavailable.")))
 	_update_ai_controls()
 
 func _on_ai_text_submitted(_value: String) -> void:
@@ -439,7 +420,7 @@ func _submit_ai_text() -> void:
 	if ai_waiting or player_text.is_empty():
 		return
 	if not ai_ready:
-		_type_text(story_label, "> LOAD AI BEFORE SENDING.")
+		_type_text(story_label, "> GROQ API IS UNAVAILABLE.")
 		return
 	var word_check := RegEx.new()
 	word_check.compile("^[\\p{L}\\p{N}]+(?:[-'’][\\p{L}\\p{N}]+)*$")
@@ -453,13 +434,9 @@ func _submit_ai_text() -> void:
 	ai_button.text = "THINKING..."
 	_type_text(story_label, "> ...")
 	var context := {
-		"rules": "You are the narrator of a text adventure RPG. The player is trapped aboard a damaged spaceship drifting through deep space. Keep every event aboard the ship or seen through its windows and sensors; never say the player landed, escaped, or left the ship. Interpret the player's one-word answer to the current question and continue the story consistently using prior answers. Choose exactly one allowed visual scene; describe it as something the crew sees from the ship. Keep the combined meaning and narration to 20 words maximum. Do not invent inventory, completed quests, or permanent character changes. Return only the requested JSON.",
 		"question": current_question.get("title", ""),
 		"answer_word": player_text,
 		"previous_answer_words": world_history,
-		"examples": current_question.get("answers", []),
-		"scene_guide": "ocean: living water world; dry: arid desert planet; islands: scattered landmasses; barren: airless rocky moon; gas: vast gas giant; layered_gas: banded gas giant with rings; ice: frozen world; lava: volcanic molten world; asteroid: small rocky body; black_hole: gravity-darkened singularity; galaxy: distant star systems; star: bright sun.",
-		"allowed_scene_keys": ["ocean", "dry", "islands", "barren", "gas", "layered_gas", "ice", "lava", "asteroid", "black_hole", "galaxy", "star"],
 	}
 	var payload := JSON.stringify(context)
 	JavaScriptBridge.get_interface("window").waywardAI.respond(payload)
@@ -473,9 +450,8 @@ func _advance_question() -> void:
 func _update_ai_controls() -> void:
 	if not is_instance_valid(ai_button):
 		return
-	ai_button.disabled = ai_waiting or ai_ready
-	if ai_ready:
-		ai_button.text = "AI READY"
+	ai_button.disabled = true
+	ai_button.text = "THINKING..." if ai_waiting else ("GROQ API" if ai_ready else "AI OFFLINE")
 
 func _start_journey() -> void:
 	if is_instance_valid(current_planet):
@@ -502,7 +478,7 @@ func _show_question() -> void:
 	alarm_pulse_elapsed = 0.0
 	if alarm_active:
 		_update_alarm_beam()
-	ai_input.editable = true
+	ai_input.editable = ai_ready
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
 

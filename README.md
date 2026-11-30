@@ -1,16 +1,28 @@
 # Wayward
 
-Wayward is a mobile-first text adventure powered by the original [PixelPlanets Godot project](https://github.com/Deep-Fold/PixelPlanets). It loads the original procedural planet scenes and shaders directly. The editor interface is replaced by the story screen; every destination is generated at runtime with a seed derived from the player's choices.
+Wayward is a mobile-first text adventure built with the original [PixelPlanets Godot project](https://github.com/Deep-Fold/PixelPlanets). It loads the original procedural planet scenes and shaders directly. The player is trapped aboard a spaceship drifting through space; destinations are presented as what the crew sees through the ship's windows and sensors.
 
-## Worlds
+## Worlds and story
 
-The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star scenes. The answer choices in `engine/Adventure.gd` determine which scene appears. Each answer and route produces a new seed, so the game is not limited to exported planet images.
+The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star scenes. Each AI reply selects one allowed scene, and each destination is generated at runtime with a seed derived from the player's choices.
 
-## Experimental local AI
+## Groq story API
 
-In the web build, players can tap **AI 700MB** to load the Llama 3.2 1B Instruct model in their browser using WebLLM. Its model files total about 705 MB; runtime memory use is estimated at 879 MB. The model runs on the player's device; the game does not send prompts to an AI server. The first load requires a supported browser with WebGPU (WebLLM lists Safari 18+ on iOS). Model files are cached by the browser when possible. Devices without WebGPU cannot use this experimental feature.
+Story turns are sent to the same-origin `/api/story` Vercel Function, which calls Groq's Chat Completions API. The Groq API key is read only on the server from `GROQ_API_KEY`; it must never be placed in browser code or committed to Git. The function validates the one-word answer and request size, accepts only the game's scene keys, constrains the response to JSON, limits replies to 20 words, and applies a best-effort per-IP request limit.
 
-The existing questions remain, with text-only one-word answers. The AI interprets each answer, selects an available planet scene, and returns a short meaning and narration. The game validates the scene key and changes the planet itself. `engine/ai_web_bridge.js` contains the browser bridge; `engine/prepare_web.py` copies it into the export and injects it into the HTML page.
+Groq retired `llama-3.1-8b-instant` for free and developer accounts in August 2026. The default model is its recommended replacement, `openai/gpt-oss-20b`. Set `GROQ_MODEL` in Vercel if you want to change the model to another currently available model.
+
+To enable the API:
+
+1. Create a Groq API key in the Groq Console. Do not paste it into the game or GitHub.
+2. In Vercel, open the Wayward project's **Settings → Environment Variables** and add `GROQ_API_KEY` with that value for Production.
+3. Redeploy the Production deployment. Optionally add `GROQ_MODEL` if you want a different supported model.
+
+Groq's free plan has organization-level rate limits that can change. The function's in-memory IP limit is best-effort because serverless instances do not share memory. For a public launch, enable Vercel's managed Bot Protection challenge and add a persistent rate limiter before relying on the API at scale.
+
+## Security
+
+The site is static except for the story function. Player text is sent to Groq for generation; the Groq key stays server-side. The endpoint accepts same-origin POST requests only, caps body size, validates all fields, rejects unknown scenes, and never executes model output as HTML or code. It does not provide accounts, payments, or other privileged actions.
 
 ## Font and licenses
 
@@ -18,6 +30,6 @@ The game uses QuinqueFive from GGBotNet, licensed under the SIL Open Font Licens
 
 ## Build
 
-Open `engine/project.godot` in Godot 4.7.2 and export the `Web` preset to `web-build/index.html`, then run `python engine/prepare_web.py` from the repository root. The post-export step gives each PCK a unique URL so installed copies cannot reuse an old planet pack, and enables the service worker to activate updates immediately. The web export template is required. The build uses Godot's Web no-threads template so it does not depend on cross-origin isolation headers.
+Open `engine/project.godot` in Godot 4.7.2 and export the `Web` preset to `web-build/index.html`, then run `python engine/prepare_web.py` from the repository root. The post-export step gives each PCK a unique URL so installed copies cannot reuse an old planet pack, updates the service worker cache, and copies the browser bridge into the export. The web export template is required. The build uses Godot's Web no-threads template.
 
-Vercel serves `web-build` as the site output. The production `main` branch is connected to Vercel for automatic deployment on each push.
+Vercel serves `web-build` as the site output and deploys `api/story.js` as the same-origin serverless function. The production `main` branch is connected to Vercel for automatic deployment on each push.
