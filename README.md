@@ -4,7 +4,7 @@ Wayward is a mobile-first text adventure built with the original [PixelPlanets G
 
 ## Worlds and story
 
-The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star scenes. Each AI reply selects one allowed scene, and each destination is generated at runtime with a seed derived from the player's choices.
+The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star scenes. Each AI reply selects one allowed scene, and each destination is generated at runtime with a seed derived from the player's choices. After the player says what kind of ship they remember, the AI selects the closest match from the ten included sprites in `engine/Ships`; the next answer guides the final planet.
 
 ## Groq story API
 

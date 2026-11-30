@@ -1,6 +1,18 @@
 extends Control
 
 const PIXELS := 100.0
+const SHIPS := [
+	preload("res://Ships/ship_6.png"),
+	preload("res://Ships/ship_30.png"),
+	preload("res://Ships/ship_38.png"),
+	preload("res://Ships/ship_76.png"),
+	preload("res://Ships/ship_83.png"),
+	preload("res://Ships/ship_166.png"),
+	preload("res://Ships/ship_167.png"),
+	preload("res://Ships/ship_168.png"),
+	preload("res://Ships/ship_169.png"),
+	preload("res://Ships/ship_267.png"),
+]
 const PLANETS := {
 	"ocean": preload("res://Planets/Rivers/Rivers.tscn"),
 	"dry": preload("res://Planets/DryTerran/DryTerran.tscn"),
@@ -33,6 +45,14 @@ const DEFAULT_QUESTIONS := [
 			["WINDOW", "Look outside into the darkness.", "black_hole", "The window reveals a blank, empty black void. Then a singularity appears."],
 		],
 	},
+	{
+		"title": "What type of spaceship do you remember flying in?",
+		"answers": [],
+	},
+	{
+		"title": "As your ship drifts toward an unknown world, what do you hope lies below?",
+		"answers": [],
+	},
 ]
 
 var question_index := -1
@@ -41,6 +61,7 @@ var questions: Array = []
 var current_planet: Control
 var current_planet_extent := 1.0
 var planet_viewport: SubViewport
+var ship_display: TextureRect
 var last_layout_size := Vector2.ZERO
 var alarm_light: Control
 var alarm_outer_beam: Polygon2D
@@ -105,6 +126,15 @@ func _build_interface() -> void:
 	planet_holder.name = "PlanetHolder"
 	planet_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	planet_viewport.add_child(planet_holder)
+	ship_display = TextureRect.new()
+	ship_display.name = "RememberedShip"
+	ship_display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ship_display.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ship_display.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ship_display.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ship_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ship_display.visible = false
+	add_child(ship_display)
 	alarm_outer_beam = Polygon2D.new()
 	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.12)
 	alarm_outer_beam.antialiased = false
@@ -400,9 +430,28 @@ func _on_ai_bridge_message(args: Array) -> void:
 				ai_input.caret_column = ai_input.text.length()
 				_type_text(story_label, "> AI returned an unknown scene. Please try again.")
 				return
+			var ship_index := -1
+			if question_index == 2:
+				ship_index = int(message.get("ship_index", -1))
+				if ship_index < 0 or ship_index >= SHIPS.size():
+					ai_input.editable = ai_ready
+					ai_input_row.visible = ai_ready
+					ai_input.text = ai_pending_answer
+					ai_input.caret_column = ai_input.text.length()
+					_type_text(story_label, "> AI returned an unknown ship. Please try again.")
+					return
 			ai_pending_answer = ""
 			ai_input.clear()
 			world_history.append(str(message.get("word", "")))
+			if question_index == 2:
+				world_index += 1
+				_set_ship(ship_index)
+				var ship_reply := (str(message.get("meaning", "")) + " " + str(message.get("narration", ""))).strip_edges()
+				_type_text(story_label, "> " + ship_reply)
+				_clear_choices()
+				_add_button("CONTINUE", _advance_question)
+				_update_ai_controls()
+				return
 			world_index += 1
 			var seed_value := absi(hash("%s:%s:%d" % [world_history, scene_key, world_index]))
 			_set_planet(scene_key, seed_value)
@@ -459,6 +508,7 @@ func _submit_ai_text() -> void:
 		"question": current_question.get("title", ""),
 		"answer_word": player_text,
 		"previous_answer_words": world_history,
+		"phase": "ship" if question_index == 2 else "story",
 	}
 	var payload := JSON.stringify(context)
 	JavaScriptBridge.get_interface("window").waywardAI.respond(payload)
@@ -509,9 +559,10 @@ func _load_saved_story() -> void:
 	if not FileAccess.file_exists("user://story.json"):
 		return
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://story.json"))
-	if not saved is Array or saved.size() != DEFAULT_QUESTIONS.size():
+	if not saved is Array or saved.size() < 2 or saved.size() > DEFAULT_QUESTIONS.size():
 		return
-	for question_index_check in DEFAULT_QUESTIONS.size():
+	var loaded_questions := DEFAULT_QUESTIONS.duplicate(true)
+	for question_index_check in saved.size():
 		var entry: Variant = saved[question_index_check]
 		if not entry is Dictionary or typeof(entry.get("title")) != TYPE_STRING:
 			return
@@ -524,7 +575,8 @@ func _load_saved_story() -> void:
 			for value in answer:
 				if typeof(value) != TYPE_STRING:
 					return
-	questions = saved
+		loaded_questions[question_index_check] = entry
+	questions = loaded_questions
 
 func _open_story_editor() -> void:
 	if is_instance_valid(editor_overlay):
@@ -648,6 +700,8 @@ func _close_story_editor() -> void:
 	story_button.visible = true
 
 func _set_planet(kind: String, seed_value: int) -> void:
+	get_node("PlanetView").visible = true
+	ship_display.visible = false
 	var holder := get_node("PlanetView/PlanetViewport/PlanetHolder")
 	if is_instance_valid(current_planet):
 		current_planet.queue_free()
@@ -660,6 +714,11 @@ func _set_planet(kind: String, seed_value: int) -> void:
 	current_planet.set_seed(seed_value)
 	current_planet.set_dither(true)
 	_position_planet()
+
+func _set_ship(ship_index: int) -> void:
+	get_node("PlanetView").visible = false
+	ship_display.texture = SHIPS[ship_index]
+	ship_display.visible = true
 
 func _position_planet() -> void:
 	var scale_factor: float = 2.2 / current_planet_extent
