@@ -12,6 +12,12 @@ Story turns are sent to the same-origin `/api/story` Vercel Function, which call
 
 The default model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` in Vercel if you want to change the model to another currently available model.
 
+### Guiding the shared story
+
+Edit [`api/story-guidelines.js`](api/story-guidelines.js) to set shared guidance for every player's AI story: tone, lore, pacing, mysteries, recurring details, or things to avoid. Keep it to narrative guidance and under 3,000 characters. Commit and push the change to `main`; Vercel applies it to all players after deployment. These guidelines are included in the server-side AI prompt, so players cannot change them by typing into the game. The fixed spaceship premise, available scenes, response format, and 20-word response limit remain enforced by the server.
+
+The in-game Story editor saves question changes in that player's browser only. It does not edit the shared AI guidelines or change questions for other players.
+
 To enable the API:
 
 1. Create a Groq API key in the Groq Console. Do not paste it into the game or GitHub.
