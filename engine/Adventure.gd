@@ -30,7 +30,7 @@ const PLANETS := {
 
 const DEFAULT_QUESTIONS := [
 	{
-		"title": "You awaken from a slumber. Blaring alarm lights flash. Do you feel panicked, scared, or rested?",
+		"title": "An alarm wakes you aboard a drifting ship. What do you feel?",
 		"answers": [
 			["PANICKED", "", "asteroid", ""],
 			["SCARED", "", "ice", ""],
@@ -46,11 +46,11 @@ const DEFAULT_QUESTIONS := [
 		],
 	},
 	{
-		"title": "What type of spaceship do you remember flying in?",
+		"title": "What kind of ship do you remember?",
 		"answers": [],
 	},
 	{
-		"title": "As your ship drifts toward an unknown world, what do you hope lies below?",
+		"title": "As the ship nears a world, what do you hope to find?",
 		"answers": [],
 	},
 ]
@@ -62,6 +62,8 @@ var current_planet: Control
 var current_planet_extent := 1.0
 var planet_viewport: SubViewport
 var ship_display: TextureRect
+var ship_float_elapsed := 0.0
+var ship_base_position := Vector2.ZERO
 var last_layout_size := Vector2.ZERO
 var alarm_light: Control
 var alarm_outer_beam: Polygon2D
@@ -297,6 +299,14 @@ func _process(delta: float) -> void:
 		_update_alarm_brightness()
 	_update_ai_placeholder(delta)
 	_update_ai_caret(delta)
+	_update_ship_float(delta)
+
+func _update_ship_float(delta: float) -> void:
+	if not is_instance_valid(ship_display) or not ship_display.visible:
+		return
+	ship_float_elapsed += delta
+	var pixel_bob := roundf(sin(ship_float_elapsed * TAU / 1.8) * 2.0)
+	ship_display.position.y = ship_base_position.y + pixel_bob
 
 func _update_ai_placeholder(delta: float) -> void:
 	if not is_instance_valid(ai_input) or not is_instance_valid(ai_input_row):
@@ -341,6 +351,8 @@ func _update_planet_viewport() -> void:
 	)
 	if is_instance_valid(current_planet):
 		_position_planet()
+	if is_instance_valid(ship_display) and ship_display.visible:
+		_position_ship()
 
 func _update_alarm_beam() -> void:
 	var screen_size := get_viewport_rect().size
@@ -718,7 +730,20 @@ func _set_planet(kind: String, seed_value: int) -> void:
 func _set_ship(ship_index: int) -> void:
 	get_node("PlanetView").visible = false
 	ship_display.texture = SHIPS[ship_index]
+	ship_float_elapsed = 0.0
 	ship_display.visible = true
+	_position_ship()
+
+func _position_ship() -> void:
+	if not is_instance_valid(ship_display) or ship_display.texture == null:
+		return
+	var screen_size := get_viewport_rect().size
+	var target_width := clampf(screen_size.x * 0.32, 88.0, 176.0)
+	var aspect_ratio := float(ship_display.texture.get_width()) / maxf(1.0, float(ship_display.texture.get_height()))
+	var target_height := target_width / aspect_ratio
+	ship_display.size = Vector2(target_width, target_height)
+	ship_base_position = Vector2((screen_size.x - target_width) * 0.5, screen_size.y * 0.23 - target_height * 0.5)
+	ship_display.position = ship_base_position
 
 func _position_planet() -> void:
 	var scale_factor: float = 2.2 / current_planet_extent
