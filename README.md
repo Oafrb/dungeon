@@ -10,7 +10,7 @@ The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas G
 
 Story turns are sent to the same-origin `/api/story` Vercel Function, which calls Groq's Chat Completions API. The Groq API key is read only on the server from `GROQ_API_KEY`; it must never be placed in browser code or committed to Git. The function validates the one-word answer and request size, accepts only the game's scene keys, constrains the response to JSON, limits replies to 20 words, and applies a best-effort per-IP request limit.
 
-Groq retired `llama-3.1-8b-instant` for free and developer accounts in August 2026. The default model is its recommended replacement, `openai/gpt-oss-20b`. Set `GROQ_MODEL` in Vercel if you want to change the model to another currently available model.
+The default model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` in Vercel if you want to change the model to another currently available model.
 
 To enable the API:
 
