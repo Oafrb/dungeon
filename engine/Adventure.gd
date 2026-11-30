@@ -55,8 +55,10 @@ var story_button: Button
 var ai_button: Button
 var ai_input: LineEdit
 var ai_input_wrapper: Control
+var ai_input_row: HBoxContainer
 var ai_caret_label: Label
 var ai_caret_blink_elapsed := 0.0
+var ai_placeholder_blink_elapsed := 0.0
 var ai_ready := false
 var ai_waiting := false
 var ai_pending_answer := ""
@@ -206,19 +208,20 @@ func _build_interface() -> void:
 	ai_button.add_theme_stylebox_override("focus", _flat_style())
 	ai_button.disabled = true
 	add_child(ai_button)
-	var ai_row := HBoxContainer.new()
-	ai_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ai_row.add_theme_constant_override("separation", 3)
-	column.add_child(ai_row)
+	ai_input_row = HBoxContainer.new()
+	ai_input_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ai_input_row.add_theme_constant_override("separation", 3)
+	ai_input_row.visible = false
+	column.add_child(ai_input_row)
 	var prompt_label := _label(11, Color("#f2f8ff"))
 	prompt_label.text = ">"
 	prompt_label.custom_minimum_size = Vector2(12, 34)
 	prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ai_row.add_child(prompt_label)
+	ai_input_row.add_child(prompt_label)
 	ai_input_wrapper = Control.new()
 	ai_input_wrapper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ai_input_wrapper.custom_minimum_size = Vector2(0, 34)
-	ai_row.add_child(ai_input_wrapper)
+	ai_input_row.add_child(ai_input_wrapper)
 	ai_input = LineEdit.new()
 	ai_input.placeholder_text = "ENTER TEXT..."
 	ai_input.max_length = 24
@@ -262,7 +265,21 @@ func _process(delta: float) -> void:
 	if alarm_active:
 		alarm_pulse_elapsed += delta
 		_update_alarm_brightness()
+	_update_ai_placeholder(delta)
 	_update_ai_caret(delta)
+
+func _update_ai_placeholder(delta: float) -> void:
+	if not is_instance_valid(ai_input) or not is_instance_valid(ai_input_row):
+		return
+	var placeholder_color := Color("#91a7bb")
+	if not ai_input_row.visible or not ai_input.editable or not ai_input.text.is_empty():
+		ai_placeholder_blink_elapsed = 0.0
+		ai_input.add_theme_color_override("font_placeholder_color", placeholder_color)
+		return
+	ai_placeholder_blink_elapsed += delta
+	var pulse := 0.2 + 0.8 * (0.5 + 0.5 * sin(ai_placeholder_blink_elapsed * TAU / 2.4))
+	placeholder_color.a = pulse
+	ai_input.add_theme_color_override("font_placeholder_color", placeholder_color)
 
 func _update_ai_caret(delta: float) -> void:
 	if not is_instance_valid(ai_input) or not is_instance_valid(ai_caret_label):
@@ -358,6 +375,7 @@ func _show_start() -> void:
 	story_label.text = ""
 	current_question = {}
 	ai_input.editable = false
+	ai_input_row.visible = false
 	_clear_choices()
 	_add_button("START JOURNEY", _start_journey)
 	_update_ai_controls()
@@ -372,10 +390,12 @@ func _on_ai_bridge_message(args: Array) -> void:
 		"reply":
 			ai_waiting = false
 			ai_input.editable = false
+			ai_input_row.visible = false
 			ai_button.text = "GROQ API"
 			var scene_key := str(message.get("scene", ""))
 			if not PLANETS.has(scene_key):
 				ai_input.editable = ai_ready
+				ai_input_row.visible = ai_ready
 				ai_input.text = ai_pending_answer
 				ai_input.caret_column = ai_input.text.length()
 				_type_text(story_label, "> AI returned an unknown scene. Please try again.")
@@ -400,6 +420,7 @@ func _on_ai_bridge_message(args: Array) -> void:
 			ai_button.disabled = false
 			ai_button.text = "GROQ API"
 			ai_input.editable = ai_ready
+			ai_input_row.visible = ai_ready
 			ai_input.text = ai_pending_answer
 			ai_input.caret_column = ai_input.text.length()
 			ai_input.grab_focus()
@@ -431,6 +452,7 @@ func _submit_ai_text() -> void:
 	ai_pending_answer = player_text
 	ai_input.clear()
 	ai_input.editable = false
+	ai_input_row.visible = false
 	ai_button.text = "THINKING..."
 	_type_text(story_label, "> ...")
 	var context := {
@@ -471,6 +493,7 @@ func _show_question() -> void:
 	current_question = questions[question_index % questions.size()]
 	ai_pending_answer = ""
 	ai_input.clear()
+	ai_input_row.visible = ai_ready
 	alarm_active = question_index == 0
 	alarm_light.visible = alarm_active
 	alarm_outer_beam.visible = alarm_active
