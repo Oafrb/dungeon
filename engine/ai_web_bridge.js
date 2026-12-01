@@ -48,6 +48,7 @@ let activeSlot = 0;
 let activeTrack = 0;
 let albumStarted = false;
 let startPending = false;
+let gestureRetryPending = false;
 let crossfadePending = false;
 
 function setMusicGain(slot, target, seconds) {
@@ -137,7 +138,11 @@ function advanceAtEnd(endedSlot) {
 }
 
 async function startAlbum(userGesture = false) {
-	if (albumStarted || startPending) return;
+	if (albumStarted) return;
+	if (startPending) {
+		if (userGesture) gestureRetryPending = true;
+		return;
+	}
 	if (audioContext && audioContext.state !== "running") {
 		if (!userGesture) {
 			audioContext.resume().then(() => {
@@ -155,10 +160,16 @@ async function startAlbum(userGesture = false) {
 		activeTrack = 0;
 		setMusicGain(0, MUSIC_VOLUME, 3);
 		prepareNextTrack();
+		report("music", { state: "playing" });
 	} catch {
 		// Browsers that block autoplay will retry after the first player gesture.
+		report("music", { state: "blocked" });
 	} finally {
 		startPending = false;
+		if (gestureRetryPending && !albumStarted) {
+			gestureRetryPending = false;
+			startAlbum(true);
+		}
 	}
 }
 

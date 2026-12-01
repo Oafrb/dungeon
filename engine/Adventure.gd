@@ -74,10 +74,8 @@ var ship_float_elapsed := 0.0
 var ship_base_position := Vector2.ZERO
 var last_layout_size := Vector2.ZERO
 var alarm_light: Control
-var alarm_outer_beam: Polygon2D
-var alarm_inner_beam: Polygon2D
+var music_button: Button
 var alarm_active := false
-var alarm_pulse_elapsed := 0.0
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
@@ -158,7 +156,7 @@ func _build_interface() -> void:
 	status_panel.anchor_right = 0.92
 	status_panel.anchor_top = 0.36
 	status_panel.anchor_bottom = 0.45
-	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var status_style := StyleBoxFlat.new()
 	status_style.bg_color = Color(0.0, 0.08, 0.04, 0.78)
 	status_style.border_color = Color("#36e994")
@@ -169,38 +167,39 @@ func _build_interface() -> void:
 	var status_text := VBoxContainer.new()
 	status_text.add_theme_constant_override("separation", 0)
 	status_panel.add_child(status_text)
+	var status_heading_row := HBoxContainer.new()
+	status_heading_row.add_theme_constant_override("separation", 6)
+	status_text.add_child(status_heading_row)
 	var status_heading := _label(6, Color("#55ffad"))
-	status_heading.text = "SHIP SYSTEMS // INTERIOR SCAN"
-	status_text.add_child(status_heading)
+	status_heading.text = "SHIP SYSTEMS // LIVE SCAN"
+	status_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_heading_row.add_child(status_heading)
+	music_button = Button.new()
+	music_button.text = "PLAY MUSIC"
+	music_button.custom_minimum_size = Vector2(68, 20)
+	music_button.add_theme_font_override("font", font)
+	music_button.add_theme_font_size_override("font_size", 5)
+	music_button.add_theme_color_override("font_color", Color("#55ffad"))
+	music_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	music_button.add_theme_stylebox_override("normal", _flat_style())
+	music_button.add_theme_stylebox_override("hover", _flat_style())
+	music_button.add_theme_stylebox_override("pressed", _flat_style())
+	music_button.add_theme_stylebox_override("focus", _flat_style())
+	music_button.disabled = not ai_ready
+	music_button.pressed.connect(_request_music_start)
+	status_heading_row.add_child(music_button)
 	var status_line_one := _label(7, Color("#8effc4"))
 	status_line_one.text = "HULL 43%     POWER 18%"
 	status_text.add_child(status_line_one)
 	var status_line_two := _label(7, Color("#8effc4"))
 	status_line_two.text = "COMMS NONE     COMPUTER DAMAGED"
 	status_text.add_child(status_line_two)
-	alarm_outer_beam = Polygon2D.new()
-	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.12)
-	alarm_outer_beam.antialiased = false
-	alarm_outer_beam.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	alarm_outer_beam.visible = false
-	add_child(alarm_outer_beam)
-	alarm_inner_beam = Polygon2D.new()
-	alarm_inner_beam.color = Color(1.0, 0.82, 0.48, 0.09)
-	alarm_inner_beam.antialiased = false
-	alarm_inner_beam.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	alarm_inner_beam.visible = false
-	add_child(alarm_inner_beam)
 	alarm_light = Control.new()
 	alarm_light.name = "AlarmPixel"
-	alarm_light.size = Vector2(8, 8)
+	alarm_light.size = Vector2(54, 54)
+	alarm_light.set_script(load("res://AlarmPixel.gd"))
 	alarm_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alarm_light.visible = false
-	var alarm_pixel := ColorRect.new()
-	alarm_pixel.size = Vector2(8, 8)
-	alarm_pixel.color = Color("#ffb347")
-	alarm_pixel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	alarm_pixel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alarm_light.add_child(alarm_pixel)
 	add_child(alarm_light)
 
 	var safe_area := MarginContainer.new()
@@ -350,9 +349,6 @@ func _process(delta: float) -> void:
 			story_button.position.x = get_viewport_rect().size.x - 72
 		if is_instance_valid(ai_button):
 			ai_button.position.x = get_viewport_rect().size.x - 158
-	if alarm_active:
-		alarm_pulse_elapsed += delta
-		_update_alarm_brightness()
 	_update_ai_placeholder(delta)
 	_update_ai_caret(delta)
 	_update_ship_float(delta)
@@ -400,7 +396,7 @@ func _update_planet_viewport() -> void:
 		return
 	last_layout_size = screen_size
 	if alarm_active:
-		_update_alarm_beam()
+		_update_alarm_brightness()
 	planet_viewport.size = Vector2i(
 		maxi(1, roundi(screen_size.x)),
 		maxi(1, roundi(screen_size.y))
@@ -410,42 +406,12 @@ func _update_planet_viewport() -> void:
 	if is_instance_valid(ship_display) and ship_display.visible:
 		_position_ship()
 
-func _update_alarm_beam() -> void:
-	var screen_size := get_viewport_rect().size
-	var origin := Vector2(roundi(screen_size.x * 0.5 / 8.0) * 8.0, roundi(screen_size.y * 0.2 / 8.0) * 8.0)
-	alarm_light.position = origin - Vector2(4, 4)
-	var depth := minf(screen_size.y * 0.78, screen_size.x * 1.2)
-	alarm_outer_beam.polygon = _cone_points(origin, depth, 34.0)
-	alarm_inner_beam.polygon = _cone_points(origin, depth * 0.9, 22.0)
-	_update_alarm_brightness()
-
 func _update_alarm_brightness() -> void:
-	var fade := 0.5 - 0.5 * cos(alarm_pulse_elapsed * TAU / 3.6)
-	alarm_light.modulate = Color(1, 1, 1, fade)
-	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.16 * fade)
-	alarm_inner_beam.color = Color(1.0, 0.82, 0.48, 0.08 * fade)
-
-func _cone_points(origin: Vector2, depth: float, half_angle_degrees: float) -> PackedVector2Array:
-	var steps := maxi(1, floori(depth / 8.0))
-	var direction := Vector2.DOWN
-	var perpendicular := Vector2.RIGHT
-	var spread := tan(deg_to_rad(half_angle_degrees))
-	var left_edge := PackedVector2Array()
-	var right_edge := PackedVector2Array()
-	for step in range(steps + 1):
-		var distance := float(step * 8)
-		var half_width := 4.0 + floorf(distance * spread / 8.0) * 8.0
-		var center := origin + direction * distance
-		var left := center - perpendicular * half_width
-		var right := center + perpendicular * half_width
-		left_edge.append(Vector2(roundi(left.x / 8.0) * 8.0, roundi(left.y / 8.0) * 8.0))
-		right_edge.append(Vector2(roundi(right.x / 8.0) * 8.0, roundi(right.y / 8.0) * 8.0))
-	var points := PackedVector2Array()
-	for point in left_edge:
-		points.append(point)
-	for index in range(right_edge.size() - 1, -1, -1):
-		points.append(right_edge[index])
-	return points
+	var screen_size := get_viewport_rect().size
+	alarm_light.position = Vector2(
+		roundf((screen_size.x - alarm_light.size.x) * 0.5),
+		roundf((screen_size.y - alarm_light.size.y) * 0.5)
+	)
 
 func _type_text(label: Label, value: String) -> void:
 	story_text_generation += 1
@@ -468,8 +434,6 @@ func _type_button(button: Button, value: String) -> void:
 func _show_start() -> void:
 	alarm_active = false
 	alarm_light.visible = false
-	alarm_outer_beam.visible = false
-	alarm_inner_beam.visible = false
 	ship_display.visible = false
 	story_label.text = ""
 	current_question = {}
@@ -541,12 +505,21 @@ func _on_ai_bridge_message(args: Array) -> void:
 			ai_input.caret_column = ai_input.text.length()
 			ai_input.grab_focus()
 			_type_text(story_label, "> AI ERROR: " + str(message.get("text", "The story service is unavailable.")))
+		"music":
+			music_button.text = "MUSIC ON" if str(message.get("state", "")) == "playing" else "PLAY MUSIC"
 	_update_ai_controls()
 
 func _on_ai_text_submitted(_value: String) -> void:
 	if not ai_input.has_focus() or not ai_input.editable or ai_waiting:
 		return
 	_submit_ai_text()
+
+func _request_music_start() -> void:
+	if not ai_ready:
+		return
+	var browser_music: Variant = JavaScriptBridge.get_interface("window").waywardMusic
+	if browser_music != null:
+		browser_music.start()
 
 func _on_ai_input_changed(value: String) -> void:
 	ai_caret_blink_elapsed = 0.0
@@ -612,6 +585,7 @@ func _update_ai_controls() -> void:
 	ai_button.text = "THINKING..." if ai_waiting else ("GROQ API" if ai_ready else "AI OFFLINE")
 
 func _start_journey() -> void:
+	_request_music_start()
 	if is_instance_valid(current_planet):
 		current_planet.queue_free()
 		current_planet = null
@@ -631,11 +605,8 @@ func _show_question() -> void:
 	ai_input_row.visible = ai_ready
 	alarm_active = question_index == 0
 	alarm_light.visible = alarm_active
-	alarm_outer_beam.visible = alarm_active
-	alarm_inner_beam.visible = alarm_active
-	alarm_pulse_elapsed = 0.0
 	if alarm_active:
-		_update_alarm_beam()
+		_update_alarm_brightness()
 	ai_input.editable = ai_ready
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
@@ -665,8 +636,6 @@ func _open_story_editor() -> void:
 		return
 	alarm_active = false
 	alarm_light.visible = false
-	alarm_outer_beam.visible = false
-	alarm_inner_beam.visible = false
 	restart_button.visible = false
 	story_button.visible = false
 	editor_fields.clear()
