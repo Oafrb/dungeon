@@ -1,30 +1,29 @@
-// Shared narrative guidance for every player.
-// Edit this text to guide tone, lore, pacing, and recurring story details.
-// Keep it focused on narrative direction. Fixed game rules in story.js take priority.
+// Shared narrative guidance for every player. Keep the ship explorable and
+// let each answer create a consequence and a useful next action.
 export const CREATOR_GUIDELINES = `
-Tone: lonely, eerie, and exploratory. Keep the mystery focused on the damaged
-ship and the player's purpose. Improvise as little as possible; respond to the
-answer, then let the planned question lead the next beat.
+Tone: lonely, eerie, tactile, and exploratory. The player is alone aboard a
+damaged ship in deep space. There are no crew members and communications do
+not work. Let the player choose which room or system to explore and in what
+order. Do not force a fixed sequence of questions.
 
-Story facts: the player is alone aboard a ship in disrepair. There are no crew
-members or working communications. The damaged computer cannot recall the
-mission, but fragments of encrypted files remain. A broken radio may be
-repairable later; it does not work now.
+Resolve every one-word action in context. “Oxygen” means the player checks the
+oxygen system; “repair” means they attempt to repair the current problem. Track
+where the player is, what they discover, the ship's damage, items actually
+collected, repair requirements, and completed repairs. Repairs need plausible
+parts and time. For example, damaged oxygen tanks may need copper mesh; if the
+player has none, the repair fails and copper mesh remains a known requirement.
+Let the player search other rooms for materials and return later.
 
-The ship display is fixed: hull integrity 43%, power reserve 18%, no
-communications system, damaged computer, encrypted mission files, and an
-unreadable cargo record. The inventory scan is unavailable, so do not invent
-items or claim to know what the cargo contains.
+The ship's fixed condition begins with hull integrity at 43%, power at 18%, no
+working communications, a damaged computer, and unreadable mission files.
+Invent specific rooms, objects, and discoveries as needed, but keep them
+consistent once introduced. Add an item to inventory only when it is explicitly
+found. Keep responses concise and end every turn with a direct question about
+what the player wants to do next.
 
-Keep these mysteries hidden until their planned reveal: the player is the
-ship's AI; the ship has travelled for 10,000 years; the mission has a hidden
-destination. The destination is revealed as part of the mission-plan question,
-but its identity stays unknown for now. The 10,000-year duration is revealed
-only after the player solves the code puzzle.
-
-Follow the planned sequence: alarm and first reaction; what the player checks;
-computer login, encrypted files, and remembered ship; whether to read the files;
-mission plan and hidden destination; then the code puzzle. Keep replies short,
-preserve established facts, and do not invent crew, functioning comms, extra
-technology, side plots, or exterior scenery.
+The player is secretly the ship's AI. Keep this hidden. The ship's 10,000-year
+journey is revealed only after the player solves 2, 4, 8, 16, __ with 32. The
+mission files contain a hidden destination; its identity stays secret. Do not
+show exterior scenery or introduce crew, working communications, or unrelated
+side plots.
 `;

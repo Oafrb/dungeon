@@ -16,8 +16,10 @@ window.waywardSetGodotCallback = (godotCallback) => {
 
 window.waywardAI = {
 	async respond(serializedContext) {
+		let requestId;
 		try {
 			const context = JSON.parse(serializedContext);
+			requestId = context.request_id;
 			const response = await fetch("/api/story", {
 				method: "POST",
 				credentials: "same-origin",
@@ -28,12 +30,14 @@ window.waywardAI = {
 			if (!response.ok) {
 				throw new Error(result.error || "The story service is unavailable. Please try again.");
 			}
-			result.meaning = limitWords(result.meaning, 4);
-			const meaningWords = result.meaning ? result.meaning.split(/\s+/).length : 0;
-			result.narration = limitWords(result.narration, 20 - meaningWords);
-			report("reply", { ...result, word: context.answer_word });
+			result.narration = limitWords(result.narration, 14);
+			const narrationWords = result.narration ? result.narration.split(/\s+/).length : 0;
+			result.next_question = limitWords(result.next_question, Math.max(1, 20 - narrationWords));
+			report("reply", { ...result, request_id: requestId });
 		} catch (error) {
-			report("error", { text: error instanceof Error ? error.message : "The story service is unavailable." });
+			const details = { text: error instanceof Error ? error.message : "The story service is unavailable." };
+			if (requestId !== undefined) details.request_id = requestId;
+			report("error", details);
 		}
 	},
 };

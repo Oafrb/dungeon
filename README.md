@@ -4,11 +4,11 @@ Wayward is a mobile-first, question-led text adventure built with the original [
 
 ## Worlds and story
 
-The original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star resources remain in the project for future scenes, but are not displayed yet. The current scan is a sparse, one-colour pixel cutaway of the ship interior that reveals from left to right against a mostly black screen. Scene backdrops switch exclusively between scan, alarm, and remembered ship. The opening follows six questions: the alarm, the first check, the computer and remembered ship, reading encrypted files, a mission plan with an unnamed destination, then a number sequence. The AI selects the closest remembered-ship sprite from the ten included in `engine/Ships`. Solving `2, 4, 8, 16, __` with `32` reveals the computer log's 10,000-year timestamp; the player's AI identity remains secret.
+The original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star resources remain in the project for future scenes, but are not displayed yet. The current scan is a sparse, one-colour pixel cutaway of the ship interior that reveals from left to right against a mostly black screen. Scene backdrops switch exclusively between scan, alarm, and remembered ship. The opening asks what the player checks; after every one-word action, the AI resolves it and immediately asks what the player wants to do next. It tracks rooms, findings, inventory, active damage, and completed repairs. The AI can select a remembered-ship sprite from the ten included in `engine/Ships`. The 10,000-year journey and the player's AI identity remain hidden behind the story's number-sequence mystery.
 
 ## Groq story API
 
-Story turns are sent to the same-origin `/api/story` Vercel Function, which calls Groq's Chat Completions API. The Groq API key is read only on the server from `GROQ_API_KEY`; it must never be placed in browser code or committed to Git. The function validates the one-word answer and request size, accepts only the game's scene keys, constrains the response to JSON, limits replies to 20 words, and applies a best-effort per-IP request limit.
+Story turns and a bounded recent-turn/state summary are sent to the same-origin `/api/story` Vercel Function, which calls Groq's Chat Completions API. The Groq API key is read only on the server from `GROQ_API_KEY`; it must never be placed in browser code or committed to Git. The function validates the one-word action and request size, accepts only the game's scene keys, constrains the response to JSON, limits narration plus the next prompt to 20 words, and applies a best-effort per-IP request limit.
 
 The default model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` in Vercel if you want to change the model to another currently available model.
 
@@ -20,7 +20,7 @@ The ten supplied MP3 tracks are served as individual files from `web-build/music
 
 Edit [`api/story-guidelines.js`](api/story-guidelines.js) to set shared guidance for every player's AI story: tone, lore, pacing, mysteries, recurring details, or things to avoid. Keep it to narrative guidance and under 3,000 characters. Commit and push the change to `main`; Vercel applies it to all players after deployment. These guidelines are included in the server-side AI prompt, so players cannot change them by typing into the game. The fixed spaceship premise, available scenes, response format, and 20-word response limit remain enforced by the server.
 
-The in-game Story editor saves question wording in that player's browser only. It does not edit the shared AI guidelines or change questions for other players. For shared story development, edit [`STORY_PLANNING_NOTEPAD.txt`](STORY_PLANNING_NOTEPAD.txt) in any text editor and send the edited file back; it is a plain-language planning sheet, not a strict data format. It is designed around the player questions, what each answer should reveal, continuity details, and mysteries to hold back.
+The in-game Story editor changes the opening prompt in that player's browser only. It does not edit the shared AI guidelines. For shared story development, edit [`STORY_PLANNING_NOTEPAD.txt`](STORY_PLANNING_NOTEPAD.txt) in any text editor and send the edited file back; it is a plain-language planning sheet, not a strict data format. It can guide locations, repair dependencies, continuity, and mysteries to hold back.
 
 To enable the API:
 

@@ -30,41 +30,21 @@ const PLANETS := {
 	"star": preload("res://Planets/Star/Star.tscn"),
 }
 
-const DEFAULT_QUESTIONS := [
-	{
-		"title": "An alarm wakes you aboard a drifting ship. What do you feel?",
-		"answers": [],
-	},
-	{
-		"title": "What do you check first?",
-		"answers": [],
-	},
-	{
-		"title": "You log into the damaged computer. Encrypted files appear. What kind of ship do you remember?",
-		"answers": [],
-	},
-	{
-		"title": "Do you try to read the encrypted files?",
-		"answers": [],
-	},
-	{
-		"title": "The mission plan reveals a hidden destination. What do you inspect next?",
-		"answers": [],
-	},
-	{
-		"title": "Can you crack this code? 2, 4, 8, 16, __",
-		"answers": [],
-	},
-]
-
-const LEGACY_QUESTION_TITLE_REPLACEMENTS := {
-	"What kind of ship do you remember?": "You log into the damaged computer. Encrypted files appear. What kind of ship do you remember?",
-	"A strange signal crackles over the comms. What does it remind you of?": "Do you try to read the encrypted files?",
-	"As the ship nears a world, what do you hope to find?": "Do you try to read the encrypted files?",
+const DEFAULT_OPENING_PROMPT := "An alarm jolts you awake aboard a damaged ship. What do you check?"
+const INITIAL_WORLD_STATE := {
+	"location": "central passage",
+	"inventory": [],
+	"required_items": [],
+	"findings": [],
+	"active_problem": "",
+	"repaired_systems": [],
+	"ship_revealed": false,
+	"puzzle_active": false,
+	"code_solved": false,
+	"destination_revealed": false,
 }
-
-var question_index := -1
-var questions: Array = []
+var opening_prompt := DEFAULT_OPENING_PROMPT
+var current_question := ""
 var current_planet: Control
 var current_planet_extent := 1.0
 var planet_viewport: SubViewport
@@ -75,7 +55,6 @@ var ship_base_position := Vector2.ZERO
 var last_layout_size := Vector2.ZERO
 var alarm_light: Control
 var active_backdrop := Backdrop.NONE
-var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
 var restart_button: Button
@@ -89,12 +68,15 @@ var ai_caret_blink_elapsed := 0.0
 var ai_placeholder_blink_elapsed := 0.0
 var ai_ready := false
 var ai_waiting := false
+var active_request_id := 0
 var ai_pending_answer := ""
 var ai_callback
 var editor_overlay: ColorRect
-var editor_fields: Array[Dictionary] = []
+var editor_fields: Array[TextEdit] = []
+var editor_previous_backdrop := Backdrop.NONE
 var font: Font
-var world_history: Array[String] = []
+var recent_turns: Array[Dictionary] = []
+var world_state: Dictionary = {}
 var story_text_generation := 0
 
 func _ready() -> void:
@@ -103,7 +85,6 @@ func _ready() -> void:
 	if ai_ready:
 		ai_callback = JavaScriptBridge.create_callback(_on_ai_bridge_message)
 		JavaScriptBridge.get_interface("window").waywardSetGodotCallback(ai_callback)
-	questions = DEFAULT_QUESTIONS.duplicate(true)
 	_load_saved_story()
 	_build_interface()
 	_update_planet_viewport()
@@ -374,7 +355,9 @@ func _show_start() -> void:
 	_set_backdrop(Backdrop.SCAN)
 	ship_display.texture = null
 	story_label.text = ""
-	current_question = {}
+	current_question = ""
+	ai_waiting = false
+	ai_pending_answer = ""
 	ai_input.editable = false
 	ai_input_row.visible = false
 	_clear_choices()
@@ -387,61 +370,62 @@ func _on_ai_bridge_message(args: Array) -> void:
 	var message: Variant = JSON.parse_string(str(args[0]))
 	if not message is Dictionary:
 		return
+	if message.has("request_id") and int(message.get("request_id", -1)) != active_request_id:
+		return
 	match str(message.get("type", "")):
 		"reply":
 			ai_waiting = false
-			ai_input.editable = false
-			ai_input_row.visible = false
 			ai_button.text = "GROQ API"
 			var scene_key := str(message.get("scene", ""))
 			if not PLANETS.has(scene_key):
-				ai_input.editable = ai_ready
-				ai_input_row.visible = ai_ready
-				ai_input.text = ai_pending_answer
-				ai_input.caret_column = ai_input.text.length()
-				_type_text(story_label, "> AI returned an unknown scene. Please try again.")
+				_restore_ai_input("> AI RETURNED AN UNKNOWN SCENE. TRY AGAIN.")
 				return
-			var ship_index := -1
-			if question_index == 2:
-				ship_index = int(message.get("ship_index", -1))
+			var ship_index := int(message.get("ship_index", -1))
+			var returned_state: Variant = message.get("world_state", {})
+			if not returned_state is Dictionary:
+				_restore_ai_input("> AI RETURNED INVALID SHIP STATE. TRY AGAIN.")
+				return
+			world_state = returned_state
+			var narration := str(message.get("narration", "")).strip_edges()
+			current_question = str(message.get("next_question", "")).strip_edges()
+			if narration.is_empty() or current_question.is_empty():
+				_restore_ai_input("> AI RETURNED AN INCOMPLETE TURN. TRY AGAIN.")
+				return
+			var action := ai_pending_answer
+			recent_turns.append({"action": action, "result": narration, "next_question": current_question})
+			if recent_turns.size() > 8:
+				recent_turns.pop_front()
+			if bool(message.get("show_ship", false)):
 				if ship_index < 0 or ship_index >= SHIPS.size():
-					ai_input.editable = ai_ready
-					ai_input_row.visible = ai_ready
-					ai_input.text = ai_pending_answer
-					ai_input.caret_column = ai_input.text.length()
-					_type_text(story_label, "> AI returned an unknown ship. Please try again.")
+					_restore_ai_input("> AI RETURNED AN UNKNOWN SHIP. TRY AGAIN.")
 					return
+				_set_ship(ship_index)
+			elif ship_display.texture != null:
+				_set_backdrop(Backdrop.SHIP)
+			else:
+				_set_backdrop(Backdrop.SCAN)
+			story_label.text = "> " + narration.to_upper() + "\n> " + current_question.to_upper()
 			ai_pending_answer = ""
 			ai_input.clear()
-			world_history.append(str(message.get("word", "")))
-			if question_index == 2:
-				_set_ship(ship_index)
-				var ship_reply := (str(message.get("meaning", "")) + " " + str(message.get("narration", ""))).strip_edges()
-				_type_text(story_label, "> " + ship_reply)
-				_clear_choices()
-				_add_button("CONTINUE", _advance_question)
-				_update_ai_controls()
-				return
-			var interpretation := str(message.get("meaning", ""))
-			var narration := str(message.get("narration", ""))
-			var reply_text := (interpretation + " " + narration).strip_edges()
-			_type_text(story_label, "> " + reply_text)
-			_clear_choices()
-			if question_index < questions.size() - 1:
-				_add_button("CONTINUE", _advance_question)
-			else:
-				_add_button("RESTART JOURNEY", _restart_journey)
+			ai_input.editable = ai_ready
+			ai_input_row.visible = ai_ready
+			if ai_ready:
+				ai_input.grab_focus()
 		"error":
 			ai_waiting = false
 			ai_button.disabled = false
 			ai_button.text = "GROQ API"
-			ai_input.editable = ai_ready
-			ai_input_row.visible = ai_ready
-			ai_input.text = ai_pending_answer
-			ai_input.caret_column = ai_input.text.length()
-			ai_input.grab_focus()
-			_type_text(story_label, "> AI ERROR: " + str(message.get("text", "The story service is unavailable.")))
+			_restore_ai_input("> AI ERROR: " + str(message.get("text", "The story service is unavailable.")))
 	_update_ai_controls()
+
+func _restore_ai_input(message: String) -> void:
+	story_label.text = message
+	ai_input.text = ai_pending_answer
+	ai_input.caret_column = ai_input.text.length()
+	ai_input.editable = ai_ready
+	ai_input_row.visible = ai_ready
+	if ai_ready:
+		ai_input.grab_focus()
 
 func _on_ai_text_submitted(_value: String) -> void:
 	if not ai_input.has_focus() or not ai_input.editable or ai_waiting:
@@ -461,49 +445,27 @@ func _submit_ai_text() -> void:
 	if word_check.search(player_text) == null:
 		_type_text(story_label, "> PLEASE ENTER ONE WORD ONLY.")
 		return
-	if question_index == 5:
-		_handle_code_answer(player_text)
-		return
 	if not ai_ready:
 		_type_text(story_label, "> GROQ API IS UNAVAILABLE.")
 		return
 	ai_waiting = true
+	active_request_id += 1
 	ai_pending_answer = player_text
 	ai_input.clear()
 	ai_input.editable = false
 	ai_input_row.visible = false
 	ai_button.text = "THINKING..."
-	_type_text(story_label, "> ...")
+	story_label.text = "> ..."
 	var context := {
-		"question": current_question.get("title", ""),
+		"question": current_question,
 		"answer_word": player_text,
-		"previous_answer_words": world_history,
-		"phase": "ship" if question_index == 2 else ("mission" if question_index == 4 else "story"),
+		"recent_turns": recent_turns,
+		"world_state": world_state,
+		"phase": "opening" if recent_turns.is_empty() else "explore",
+		"request_id": active_request_id,
 	}
 	var payload := JSON.stringify(context)
 	JavaScriptBridge.get_interface("window").waywardAI.respond(payload)
-
-func _handle_code_answer(answer: String) -> void:
-	ai_input.clear()
-	var normalized := answer.to_lower()
-	if ["32", "thirtytwo", "thirty-two"].has(normalized):
-		ai_input.editable = false
-		ai_input_row.visible = false
-		world_history.append(answer)
-		_type_text(story_label, "> CODE ACCEPTED. COMPUTER LOG: 10,000 YEARS SINCE LAUNCH.")
-		_clear_choices()
-		_add_button("RESTART JOURNEY", _restart_journey)
-	else:
-		ai_input.editable = ai_ready
-		ai_input_row.visible = ai_ready
-		_type_text(story_label, "> NOT QUITE. 2, 4, 8, 16, __. TRY AGAIN.")
-		ai_input.grab_focus()
-
-func _advance_question() -> void:
-	if question_index >= questions.size() - 1:
-		return
-	question_index += 1
-	_show_question()
 
 func _update_ai_controls() -> void:
 	if not is_instance_valid(ai_button):
@@ -512,55 +474,47 @@ func _update_ai_controls() -> void:
 	ai_button.text = "THINKING..." if ai_waiting else ("GROQ API" if ai_ready else "AI OFFLINE")
 
 func _start_journey() -> void:
+	active_request_id += 1
 	if is_instance_valid(current_planet):
 		current_planet.queue_free()
 		current_planet = null
-	question_index = 0
-	_show_question()
+	recent_turns.clear()
+	world_state = INITIAL_WORLD_STATE.duplicate(true)
+	ai_waiting = false
+	ai_pending_answer = ""
+	current_question = opening_prompt
+	_set_backdrop(Backdrop.ALARM)
+	_clear_choices()
+	story_label.text = "> " + current_question.to_upper()
+	ai_input.clear()
+	ai_input.editable = ai_ready
+	ai_input_row.visible = ai_ready
+	if ai_ready:
+		ai_input.grab_focus()
 
 func _restart_journey() -> void:
-	question_index = -1
-	world_history.clear()
+	active_request_id += 1
+	recent_turns.clear()
+	world_state.clear()
 	_show_start()
-
-func _show_question() -> void:
-	current_question = questions[question_index % questions.size()]
-	ai_pending_answer = ""
-	ai_input.clear()
-	ai_input_row.visible = ai_ready
-	if question_index == 0:
-		_set_backdrop(Backdrop.ALARM)
-	elif question_index == 1 or ship_display.texture == null:
-		_set_backdrop(Backdrop.SCAN)
-	else:
-		_set_backdrop(Backdrop.SHIP)
-	ai_input.editable = ai_ready
-	_type_text(story_label, "> " + current_question["title"])
-	_clear_choices()
 
 func _load_saved_story() -> void:
 	if not FileAccess.file_exists("user://story.json"):
 		return
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://story.json"))
-	if not saved is Array or saved.size() < 2 or saved.size() > DEFAULT_QUESTIONS.size():
+	if not saved is Array or saved.is_empty() or saved.size() > 6:
 		return
-	var loaded_questions := DEFAULT_QUESTIONS.duplicate(true)
-	for question_index_check in saved.size():
-		var entry: Variant = saved[question_index_check]
-		if not entry is Dictionary or typeof(entry.get("title")) != TYPE_STRING:
-			return
-		if not entry.get("answers") is Array:
-			return
-		var question: Dictionary = DEFAULT_QUESTIONS[question_index_check].duplicate(true)
-		question["title"] = entry["title"]
-		if LEGACY_QUESTION_TITLE_REPLACEMENTS.has(question["title"]):
-			question["title"] = LEGACY_QUESTION_TITLE_REPLACEMENTS[question["title"]]
-		loaded_questions[question_index_check] = question
-	questions = loaded_questions
+	var entry: Variant = saved[0]
+	if not entry is Dictionary or typeof(entry.get("title")) != TYPE_STRING or not entry.get("answers") is Array:
+		return
+	opening_prompt = str(entry["title"]).strip_edges()
+	if opening_prompt == "An alarm wakes you aboard a drifting ship. What do you feel?":
+		opening_prompt = DEFAULT_OPENING_PROMPT
 
 func _open_story_editor() -> void:
 	if is_instance_valid(editor_overlay):
 		return
+	editor_previous_backdrop = active_backdrop
 	_set_backdrop(Backdrop.NONE)
 	restart_button.visible = false
 	story_button.visible = false
@@ -590,10 +544,8 @@ func _open_story_editor() -> void:
 	content.add_theme_constant_override("separation", 10)
 	scroll.add_child(content)
 
-	for scene_index in questions.size():
-		var question: Dictionary = questions[scene_index]
-		_add_editor_caption(content, "PLAYER QUESTION %02d" % (scene_index + 1))
-		_add_editor_field(content, question["title"], 76, scene_index, -1, "title")
+	_add_editor_caption(content, "OPENING PROMPT")
+	_add_editor_field(content, opening_prompt, 92)
 
 func _editor_button(label_text: String, button_position: Vector2, button_size: Vector2, action: Callable) -> Button:
 	var button := Button.new()
@@ -617,7 +569,7 @@ func _add_editor_caption(parent: VBoxContainer, caption: String) -> void:
 	label.text = caption
 	parent.add_child(label)
 
-func _add_editor_field(parent: VBoxContainer, value: String, height: float, scene_index: int, answer_index: int, field_name: String) -> void:
+func _add_editor_field(parent: VBoxContainer, value: String, height: float) -> void:
 	var field := TextEdit.new()
 	field.custom_minimum_size = Vector2(0, height)
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -631,7 +583,7 @@ func _add_editor_field(parent: VBoxContainer, value: String, height: float, scen
 	field.add_theme_stylebox_override("normal", _editor_field_style(false))
 	field.add_theme_stylebox_override("focus", _editor_field_style(true))
 	parent.add_child(field)
-	editor_fields.append({"control": field, "scene": scene_index, "answer": answer_index, "field": field_name})
+	editor_fields.append(field)
 
 func _editor_field_style(focused: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -643,14 +595,13 @@ func _editor_field_style(focused: bool) -> StyleBoxFlat:
 	return style
 
 func _save_story_edits() -> void:
-	for item in editor_fields:
-		var value := (item["control"] as TextEdit).text.strip_edges().to_upper()
-		var scene_index: int = item["scene"]
-		questions[scene_index]["title"] = value
+	if editor_fields.is_empty():
+		return
+	opening_prompt = editor_fields[0].text.strip_edges().to_upper()
 	var file := FileAccess.open("user://story.json", FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string(JSON.stringify(questions, "\t"))
+	file.store_string(JSON.stringify([{"title": opening_prompt, "answers": []}], "\t"))
 	file.close()
 	_close_story_editor()
 
@@ -660,14 +611,7 @@ func _close_story_editor() -> void:
 	editor_overlay = null
 	restart_button.visible = true
 	story_button.visible = true
-	if question_index < 0:
-		_set_backdrop(Backdrop.SCAN)
-	elif question_index == 0:
-		_set_backdrop(Backdrop.ALARM)
-	elif ship_display.texture != null and question_index >= 2:
-		_set_backdrop(Backdrop.SHIP)
-	else:
-		_set_backdrop(Backdrop.SCAN)
+	_set_backdrop(editor_previous_backdrop)
 
 func _set_planet(kind: String, seed_value: int) -> void:
 	if not PLANET_VISUALS_ENABLED:
