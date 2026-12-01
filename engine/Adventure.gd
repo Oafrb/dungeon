@@ -39,14 +39,28 @@ const DEFAULT_QUESTIONS := [
 		"answers": [],
 	},
 	{
-		"title": "What kind of ship do you remember?",
+		"title": "You log into the damaged computer. Encrypted files appear. What kind of ship do you remember?",
 		"answers": [],
 	},
 	{
-		"title": "A strange signal crackles over the comms. What does it remind you of?",
+		"title": "Do you try to read the encrypted files?",
+		"answers": [],
+	},
+	{
+		"title": "The mission plan reveals a hidden destination. What do you inspect next?",
+		"answers": [],
+	},
+	{
+		"title": "Can you crack this code? 2, 4, 8, 16, __",
 		"answers": [],
 	},
 ]
+
+const LEGACY_QUESTION_TITLE_REPLACEMENTS := {
+	"What kind of ship do you remember?": "You log into the damaged computer. Encrypted files appear. What kind of ship do you remember?",
+	"A strange signal crackles over the comms. What does it remind you of?": "Do you try to read the encrypted files?",
+	"As the ship nears a world, what do you hope to find?": "Do you try to read the encrypted files?",
+}
 
 var question_index := -1
 var world_index := 0
@@ -493,13 +507,16 @@ func _submit_ai_text() -> void:
 	var player_text := ai_input.text.strip_edges()
 	if ai_waiting or player_text.is_empty():
 		return
-	if not ai_ready:
-		_type_text(story_label, "> GROQ API IS UNAVAILABLE.")
-		return
 	var word_check := RegEx.new()
 	word_check.compile("^[\\p{L}\\p{N}]+(?:[-'’][\\p{L}\\p{N}]+)*$")
 	if word_check.search(player_text) == null:
 		_type_text(story_label, "> PLEASE ENTER ONE WORD ONLY.")
+		return
+	if question_index == 5:
+		_handle_code_answer(player_text)
+		return
+	if not ai_ready:
+		_type_text(story_label, "> GROQ API IS UNAVAILABLE.")
 		return
 	ai_waiting = true
 	ai_pending_answer = player_text
@@ -512,10 +529,26 @@ func _submit_ai_text() -> void:
 		"question": current_question.get("title", ""),
 		"answer_word": player_text,
 		"previous_answer_words": world_history,
-		"phase": "ship" if question_index == 2 else "story",
+		"phase": "ship" if question_index == 2 else ("mission" if question_index == 4 else "story"),
 	}
 	var payload := JSON.stringify(context)
 	JavaScriptBridge.get_interface("window").waywardAI.respond(payload)
+
+func _handle_code_answer(answer: String) -> void:
+	ai_input.clear()
+	var normalized := answer.to_lower()
+	if ["32", "thirtytwo", "thirty-two"].has(normalized):
+		ai_input.editable = false
+		ai_input_row.visible = false
+		world_history.append(answer)
+		_type_text(story_label, "> CODE ACCEPTED. COMPUTER LOG: 10,000 YEARS SINCE LAUNCH.")
+		_clear_choices()
+		_add_button("RESTART JOURNEY", _restart_journey)
+	else:
+		ai_input.editable = ai_ready
+		ai_input_row.visible = ai_ready
+		_type_text(story_label, "> NOT QUITE. 2, 4, 8, 16, __. TRY AGAIN.")
+		ai_input.grab_focus()
 
 func _advance_question() -> void:
 	if question_index >= questions.size() - 1:
@@ -573,8 +606,8 @@ func _load_saved_story() -> void:
 			return
 		var question: Dictionary = DEFAULT_QUESTIONS[question_index_check].duplicate(true)
 		question["title"] = entry["title"]
-		if question_index_check == 3 and question["title"] == "As the ship nears a world, what do you hope to find?":
-			question["title"] = DEFAULT_QUESTIONS[3]["title"]
+		if LEGACY_QUESTION_TITLE_REPLACEMENTS.has(question["title"]):
+			question["title"] = LEGACY_QUESTION_TITLE_REPLACEMENTS[question["title"]]
 		loaded_questions[question_index_check] = question
 	questions = loaded_questions
 

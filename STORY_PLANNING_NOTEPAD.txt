@@ -30,37 +30,29 @@ What is already true in the story:
 - The ship sprite matching that answer appears briefly on screen.
 
 Important facts the AI should remember:
-1.
-2.
-3.
-4.
-5.
+1.spaceship is damaged
+2.there are no crew members or communication systems
+3.alone in space
+4.computer is broken, cant recall mission
+5.everything is in disrepair
 
 Mysteries to reveal slowly:
-1.
-2.
-3.
+1.the player is an AI aboard the ship
+2.the ship has been travelling for 10000 years
+3.the ship is travelling to a destination
 
 Things that must stay secret for now:
-1.
+1.the player is actually a spaceship AI
 2.
 3.
 
 
 HOW I WANT THE STORY TO FEEL
 ---------------------------
-Tone (for example: lonely, eerie, funny, hopeful, tense):
+Tone: lonely and eerie, damaged ship and mystery
+ exploration, the theme involves the player discovering their purpose and finding out what the destination is.
 
-How scary should it get?
-
-How much should the AI improvise between my planned questions?
-
-What kinds of details do you like?
-
-What should the AI avoid?
-
-Other style notes:
-
+minimal improvisation
 
 QUESTION-LED STORY
 ------------------
@@ -71,8 +63,10 @@ next short piece of story, but the AI should not take over the whole plot.
 Current opening questions (change these if you want):
 1. An alarm wakes you aboard a drifting ship. What do you feel?
 2. What do you check first?
-3. What kind of ship do you remember?
-4. A strange signal crackles over the comms. What does it remind you of?
+3. You log in to the computer, it reveals encrypted files
+4. do you want to attempt to read the files?
+5. the mission plan reveals a hidden destination
+6. can you crack this code? ( little puzzle, if answer correct reveal the timestamps of the computer to give 10000years)
 
 For each question, jot down what you want it to do. A question can reveal
 character, establish a memory, create a worry, or point the story somewhere.
@@ -80,158 +74,21 @@ The AI can respond to unexpected answers while keeping the important facts
 and mysteries above consistent.
 
 
-QUESTION 1
-----------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-How different answers could guide the story:
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
-
-QUESTION 2
-----------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-How different answers could guide the story:
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
-
-QUESTION 3 — REMEMBERED SHIP
----------------------------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-What kinds of ship answers might players type?
-
-What should the AI say about the remembered ship?
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
-
-QUESTION 4
-----------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-How different answers could guide the story:
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
-
-QUESTION 5
-----------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-How different answers could guide the story:
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
-
-QUESTION 6
-----------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-How different answers could guide the story:
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
-
-QUESTION 7
-----------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-How different answers could guide the story:
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
-
-QUESTION 8
-----------
-Question to ask the player:
-
-What this question is really asking or revealing:
-
-How different answers could guide the story:
-
-Details the AI should carry into later turns:
-
-What should remain unknown:
-
-Possible next question:
-
-Extra notes:
-
 
 FUTURE SCENES AND IDEAS
 ----------------------
 Write any scene ideas here, even if they are incomplete. For now, planetary
 and asteroid visuals stay hidden while the story and new scenes are developed.
 
-Idea 1:
+Idea 1: broken ship radio attempt to fix
 
-Idea 2:
+Idea 2: decrypt the mission logs
 
-Idea 3:
+Idea 3: find the hidden destination
 
-Idea 4:
+Idea 4: survive a solar flare / asteroid field
 
-Idea 5:
+Idea 5: encounter a bizarre radio burst signal
 
 
 ANYTHING ELSE
