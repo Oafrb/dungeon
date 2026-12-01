@@ -26,6 +26,7 @@ def main() -> None:
 		page = page.replace("\t\t<script src=\"index.js\"></script>", f"\t\t{bridge_tag}\n\t\t<script src=\"index.js\"></script>", 1)
 	pack = pack_path.read_bytes()
 	versioned_pack = f"wayward-{hashlib.sha256(pack).hexdigest()[:12]}.pck"
+	bridge_version = hashlib.sha256(AI_BRIDGE.read_bytes()).hexdigest()[:8]
 	for previous_pack in WEB.glob("wayward-*.pck"):
 		if previous_pack.name != versioned_pack:
 			previous_pack.unlink()
@@ -51,7 +52,7 @@ def main() -> None:
 	worker = worker_path.read_text(encoding="utf-8")
 	worker, version_count = re.subn(
 		r"const CACHE_VERSION = '[^']+';",
-		f"const CACHE_VERSION = '{versioned_pack}';",
+		f"const CACHE_VERSION = '{versioned_pack}-{bridge_version}';",
 		worker,
 		count=1,
 	)
