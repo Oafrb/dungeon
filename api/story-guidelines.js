@@ -11,6 +11,11 @@ members or working communications. The damaged computer cannot recall the
 mission, but fragments of encrypted files remain. A broken radio may be
 repairable later; it does not work now.
 
+The ship display is fixed: hull integrity 43%, power reserve 18%, no
+communications system, damaged computer, encrypted mission files, and an
+unreadable cargo record. The inventory scan is unavailable, so do not invent
+items or claim to know what the cargo contains.
+
 Keep these mysteries hidden until their planned reveal: the player is the
 ship's AI; the ship has travelled for 10,000 years; the mission has a hidden
 destination. The destination is revealed as part of the mission-plan question,

@@ -68,6 +68,7 @@ var questions: Array = []
 var current_planet: Control
 var current_planet_extent := 1.0
 var planet_viewport: SubViewport
+var scan_display: Control
 var ship_display: TextureRect
 var ship_float_elapsed := 0.0
 var ship_base_position := Vector2.ZERO
@@ -82,6 +83,8 @@ var story_label: Label
 var choices: VBoxContainer
 var restart_button: Button
 var story_button: Button
+var inventory_button: Button
+var inventory_overlay: ColorRect
 var ai_button: Button
 var ai_input: LineEdit
 var ai_input_wrapper: Control
@@ -135,6 +138,11 @@ func _build_interface() -> void:
 	planet_holder.name = "PlanetHolder"
 	planet_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	planet_viewport.add_child(planet_holder)
+	scan_display = Control.new()
+	scan_display.name = "ShipInteriorScan"
+	scan_display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scan_display.set_script(load("res://ShipScan.gd"))
+	add_child(scan_display)
 	ship_display = TextureRect.new()
 	ship_display.name = "RememberedShip"
 	ship_display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -144,6 +152,32 @@ func _build_interface() -> void:
 	ship_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ship_display.visible = false
 	add_child(ship_display)
+	var status_panel := PanelContainer.new()
+	status_panel.name = "ShipStatus"
+	status_panel.anchor_left = 0.08
+	status_panel.anchor_right = 0.92
+	status_panel.anchor_top = 0.36
+	status_panel.anchor_bottom = 0.45
+	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var status_style := StyleBoxFlat.new()
+	status_style.bg_color = Color(0.0, 0.08, 0.04, 0.78)
+	status_style.border_color = Color("#36e994")
+	status_style.set_border_width_all(1)
+	status_style.set_content_margin_all(5)
+	status_panel.add_theme_stylebox_override("panel", status_style)
+	add_child(status_panel)
+	var status_text := VBoxContainer.new()
+	status_text.add_theme_constant_override("separation", 0)
+	status_panel.add_child(status_text)
+	var status_heading := _label(6, Color("#55ffad"))
+	status_heading.text = "SHIP SYSTEMS // INTERIOR SCAN"
+	status_text.add_child(status_heading)
+	var status_line_one := _label(7, Color("#8effc4"))
+	status_line_one.text = "HULL 43%     POWER 18%"
+	status_text.add_child(status_line_one)
+	var status_line_two := _label(7, Color("#8effc4"))
+	status_line_two.text = "COMMS NONE     COMPUTER DAMAGED"
+	status_text.add_child(status_line_two)
 	alarm_outer_beam = Polygon2D.new()
 	alarm_outer_beam.color = Color(1.0, 0.67, 0.29, 0.12)
 	alarm_outer_beam.antialiased = false
@@ -232,6 +266,21 @@ func _build_interface() -> void:
 	story_button.add_theme_stylebox_override("focus", _flat_style())
 	story_button.pressed.connect(_open_story_editor)
 	add_child(story_button)
+	inventory_button = Button.new()
+	inventory_button.text = "INVENTORY"
+	inventory_button.position = Vector2(64, 14)
+	inventory_button.size = Vector2(84, 32)
+	inventory_button.custom_minimum_size = Vector2(84, 32)
+	inventory_button.add_theme_font_override("font", font)
+	inventory_button.add_theme_font_size_override("font_size", 6)
+	inventory_button.add_theme_color_override("font_color", Color("#55ffad"))
+	inventory_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	inventory_button.add_theme_stylebox_override("normal", _flat_style())
+	inventory_button.add_theme_stylebox_override("hover", _flat_style())
+	inventory_button.add_theme_stylebox_override("pressed", _flat_style())
+	inventory_button.add_theme_stylebox_override("focus", _flat_style())
+	inventory_button.pressed.connect(_open_inventory)
+	add_child(inventory_button)
 	ai_button = Button.new()
 	ai_button.text = "GROQ API"
 	ai_button.position = Vector2(get_viewport_rect().size.x - 158, 14)
@@ -673,6 +722,75 @@ func _add_editor_caption(parent: VBoxContainer, caption: String) -> void:
 	label.text = caption
 	parent.add_child(label)
 
+func _open_inventory() -> void:
+	if is_instance_valid(inventory_overlay):
+		return
+	inventory_overlay = ColorRect.new()
+	inventory_overlay.name = "InventoryMenu"
+	inventory_overlay.color = Color(0.0, 0.015, 0.01, 0.94)
+	inventory_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inventory_overlay.z_index = 20
+	inventory_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(inventory_overlay)
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.anchor_left = 0.1
+	panel.anchor_right = 0.9
+	panel.anchor_top = 0.19
+	panel.anchor_bottom = 0.81
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("#00190f")
+	panel_style.border_color = Color("#42f29a")
+	panel_style.set_border_width_all(1)
+	panel_style.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	inventory_overlay.add_child(panel)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 7)
+	panel.add_child(rows)
+	var heading := _label(9, Color("#72ffb7"))
+	heading.text = "SHIP INVENTORY / DIAGNOSTICS"
+	rows.add_child(heading)
+	_add_inventory_row(rows, "HULL INTEGRITY", "43% / DAMAGED")
+	_add_inventory_row(rows, "POWER RESERVE", "18% / CRITICAL")
+	_add_inventory_row(rows, "COMMUNICATIONS", "NO SYSTEM")
+	_add_inventory_row(rows, "COMPUTER", "DAMAGED")
+	_add_inventory_row(rows, "MISSION FILES", "ENCRYPTED")
+	_add_inventory_row(rows, "ITEM SCAN", "UNAVAILABLE")
+	_add_inventory_row(rows, "CARGO RECORD", "UNREADABLE")
+	var close_button := Button.new()
+	close_button.text = "> CLOSE"
+	close_button.custom_minimum_size = Vector2(0, 36)
+	close_button.add_theme_font_override("font", font)
+	close_button.add_theme_font_size_override("font_size", 8)
+	close_button.add_theme_color_override("font_color", Color("#55ffad"))
+	close_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	close_button.add_theme_stylebox_override("normal", _flat_style())
+	close_button.add_theme_stylebox_override("hover", _flat_style())
+	close_button.add_theme_stylebox_override("pressed", _flat_style())
+	close_button.add_theme_stylebox_override("focus", _flat_style())
+	close_button.pressed.connect(_close_inventory)
+	rows.add_child(close_button)
+
+func _add_inventory_row(parent: VBoxContainer, label_text: String, value_text: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var label := _label(7, Color("#8effc4"))
+	label.text = label_text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var value := _label(7, Color("#55ffad"))
+	value.text = value_text
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value)
+	parent.add_child(row)
+
+func _close_inventory() -> void:
+	if is_instance_valid(inventory_overlay):
+		inventory_overlay.queue_free()
+	inventory_overlay = null
+	inventory_button.grab_focus()
+
 func _add_editor_field(parent: VBoxContainer, value: String, height: float, scene_index: int, answer_index: int, field_name: String) -> void:
 	var field := TextEdit.new()
 	field.custom_minimum_size = Vector2(0, height)
@@ -739,6 +857,7 @@ func _set_planet(kind: String, seed_value: int) -> void:
 func _set_ship(ship_index: int) -> void:
 	get_node("PlanetView").visible = false
 	ship_display.texture = SHIPS[ship_index]
+	ship_display.modulate = Color(0.48, 1.0, 0.72, 0.82)
 	ship_float_elapsed = 0.0
 	ship_display.visible = true
 	_position_ship()
