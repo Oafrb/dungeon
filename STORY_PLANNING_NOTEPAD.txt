@@ -1,0 +1,242 @@
+WAYWARD — STORY PLANNING NOTEPAD
+================================
+
+HOW TO USE THIS FILE
+--------------------
+Edit this in Notepad or any text editor. Write in your own words. You do not
+need to follow a strict format, fill every blank, or know the technical terms.
+Add ideas, cross things out, leave questions for me, or write a rough scene.
+When you are ready, send the edited file back and I can turn your notes into
+the shared story and player questions.
+
+This is the shared story-planning document. The in-game STORY editor only
+changes question wording in your own browser; it does not update the shared
+game for everyone.
+
+
+THE STORY SO FAR
+----------------
+Premise:
+The player wakes aboard a damaged spaceship drifting through deep space.
+
+What the player is trying to do:
+[Write what the player should want, or leave this open for now.]
+
+What is already true in the story:
+- The player starts alone or with: [fill in]
+- The ship is: [name, age, condition, or description]
+- The alarm is caused by: [known / unknown / your idea]
+- The player remembers a kind of ship after being asked about it.
+- The ship sprite matching that answer appears briefly on screen.
+
+Important facts the AI should remember:
+1.
+2.
+3.
+4.
+5.
+
+Mysteries to reveal slowly:
+1.
+2.
+3.
+
+Things that must stay secret for now:
+1.
+2.
+3.
+
+
+HOW I WANT THE STORY TO FEEL
+---------------------------
+Tone (for example: lonely, eerie, funny, hopeful, tense):
+
+How scary should it get?
+
+How much should the AI improvise between my planned questions?
+
+What kinds of details do you like?
+
+What should the AI avoid?
+
+Other style notes:
+
+
+QUESTION-LED STORY
+------------------
+The player types one word in response to each question. Questions are open
+text prompts, not multiple-choice options. The answer should influence the
+next short piece of story, but the AI should not take over the whole plot.
+
+Current opening questions (change these if you want):
+1. An alarm wakes you aboard a drifting ship. What do you feel?
+2. What do you check first?
+3. What kind of ship do you remember?
+4. A strange signal crackles over the comms. What does it remind you of?
+
+For each question, jot down what you want it to do. A question can reveal
+character, establish a memory, create a worry, or point the story somewhere.
+The AI can respond to unexpected answers while keeping the important facts
+and mysteries above consistent.
+
+
+QUESTION 1
+----------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+How different answers could guide the story:
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+QUESTION 2
+----------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+How different answers could guide the story:
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+QUESTION 3 — REMEMBERED SHIP
+---------------------------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+What kinds of ship answers might players type?
+
+What should the AI say about the remembered ship?
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+QUESTION 4
+----------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+How different answers could guide the story:
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+QUESTION 5
+----------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+How different answers could guide the story:
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+QUESTION 6
+----------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+How different answers could guide the story:
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+QUESTION 7
+----------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+How different answers could guide the story:
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+QUESTION 8
+----------
+Question to ask the player:
+
+What this question is really asking or revealing:
+
+How different answers could guide the story:
+
+Details the AI should carry into later turns:
+
+What should remain unknown:
+
+Possible next question:
+
+Extra notes:
+
+
+FUTURE SCENES AND IDEAS
+----------------------
+Write any scene ideas here, even if they are incomplete. For now, planetary
+and asteroid visuals stay hidden while the story and new scenes are developed.
+
+Idea 1:
+
+Idea 2:
+
+Idea 3:
+
+Idea 4:
+
+Idea 5:
+
+
+ANYTHING ELSE
+-------------
+Use this space for loose thoughts, lines you want included, names, memories,
+characters, or anything you are not sure where to put.
+
+

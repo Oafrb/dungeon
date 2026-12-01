@@ -1,10 +1,10 @@
 # Wayward
 
-Wayward is a mobile-first text adventure built with the original [PixelPlanets Godot project](https://github.com/Deep-Fold/PixelPlanets). It loads the original procedural planet scenes and shaders directly. The player is trapped aboard a spaceship drifting through space; destinations are presented as what the crew sees through the ship's windows and sensors.
+Wayward is a mobile-first, question-led text adventure built with the original [PixelPlanets Godot project](https://github.com/Deep-Fold/PixelPlanets). The player is trapped aboard a spaceship drifting through space. Planet, asteroid, and other exterior visuals are temporarily hidden while the story and new scenes are being developed; the game currently focuses on the ship, its memories, and the player's answers.
 
 ## Worlds and story
 
-The game uses the original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star scenes. Each AI reply selects one allowed scene, and each destination is generated at runtime with a seed derived from the player's choices. After the player says what kind of ship they remember, the AI selects the closest match from the ten included sprites in `engine/Ships`; the next answer guides the final planet.
+The original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star resources remain in the project for future scenes, but are not displayed. After the player describes a remembered ship, the AI selects the closest match from the ten included sprites in `engine/Ships`. The story then continues through another open-ended player question.
 
 ## Groq story API
 
@@ -16,7 +16,7 @@ The default model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` in Vercel if you wan
 
 Edit [`api/story-guidelines.js`](api/story-guidelines.js) to set shared guidance for every player's AI story: tone, lore, pacing, mysteries, recurring details, or things to avoid. Keep it to narrative guidance and under 3,000 characters. Commit and push the change to `main`; Vercel applies it to all players after deployment. These guidelines are included in the server-side AI prompt, so players cannot change them by typing into the game. The fixed spaceship premise, available scenes, response format, and 20-word response limit remain enforced by the server.
 
-The in-game Story editor saves question changes in that player's browser only. It does not edit the shared AI guidelines or change questions for other players.
+The in-game Story editor saves question wording in that player's browser only. It does not edit the shared AI guidelines or change questions for other players. For shared story development, edit [`STORY_PLANNING_NOTEPAD.txt`](STORY_PLANNING_NOTEPAD.txt) in any text editor and send the edited file back; it is a plain-language planning sheet, not a strict data format. It is designed around the player questions, what each answer should reveal, continuity details, and mysteries to hold back.
 
 To enable the API:
 

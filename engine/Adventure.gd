@@ -1,6 +1,7 @@
 extends Control
 
 const PIXELS := 100.0
+const PLANET_VISUALS_ENABLED := false
 const SHIPS := [
 	preload("res://Ships/ship_6.png"),
 	preload("res://Ships/ship_30.png"),
@@ -31,26 +32,18 @@ const PLANETS := {
 const DEFAULT_QUESTIONS := [
 	{
 		"title": "An alarm wakes you aboard a drifting ship. What do you feel?",
-		"answers": [
-			["PANICKED", "", "asteroid", ""],
-			["SCARED", "", "ice", ""],
-			["RESTED", "", "ocean", ""],
-		],
+		"answers": [],
 	},
 	{
 		"title": "What do you check first?",
-		"answers": [
-			["COMMS", "Try the communications array.", "ocean", "The comms have failed. A living world's signal cuts through the static."],
-			["POWER", "Check the failing ship systems.", "lava", "Power is low and needs recharging. A molten world glows ahead."],
-			["WINDOW", "Look outside into the darkness.", "black_hole", "The window reveals a blank, empty black void. Then a singularity appears."],
-		],
+		"answers": [],
 	},
 	{
 		"title": "What kind of ship do you remember?",
 		"answers": [],
 	},
 	{
-		"title": "As the ship nears a world, what do you hope to find?",
+		"title": "A strange signal crackles over the comms. What does it remind you of?",
 		"answers": [],
 	},
 ]
@@ -103,7 +96,6 @@ func _ready() -> void:
 	_build_interface()
 	_update_planet_viewport()
 	_show_start()
-	_set_planet("ocean", 20261128)
 
 func _build_interface() -> void:
 	var background := ColorRect.new()
@@ -117,12 +109,13 @@ func _build_interface() -> void:
 	planet_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	planet_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	planet_view.stretch = false
+	planet_view.visible = false
 	add_child(planet_view)
 	planet_viewport = SubViewport.new()
 	planet_viewport.name = "PlanetViewport"
 	planet_viewport.size = Vector2i(512, 512)
 	planet_viewport.transparent_bg = true
-	planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	planet_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	planet_view.add_child(planet_viewport)
 	var planet_holder := Control.new()
 	planet_holder.name = "PlanetHolder"
@@ -168,7 +161,7 @@ func _build_interface() -> void:
 	# Center the text column as a block; keep its contents left aligned.
 	safe_area.anchor_left = 0.08
 	safe_area.anchor_right = 0.92
-	# Keep all story controls in a dedicated lower band, clear of the planet.
+	# Keep all story controls in a dedicated lower band.
 	safe_area.anchor_top = 0.45
 	safe_area.add_theme_constant_override("margin_left", 0)
 	safe_area.add_theme_constant_override("margin_right", 0)
@@ -414,6 +407,7 @@ func _show_start() -> void:
 	alarm_light.visible = false
 	alarm_outer_beam.visible = false
 	alarm_inner_beam.visible = false
+	ship_display.visible = false
 	story_label.text = ""
 	current_question = {}
 	ai_input.editable = false
@@ -465,8 +459,6 @@ func _on_ai_bridge_message(args: Array) -> void:
 				_update_ai_controls()
 				return
 			world_index += 1
-			var seed_value := absi(hash("%s:%s:%d" % [world_history, scene_key, world_index]))
-			_set_planet(scene_key, seed_value)
 			var interpretation := str(message.get("meaning", ""))
 			var narration := str(message.get("narration", ""))
 			var reply_text := (interpretation + " " + narration).strip_edges()
@@ -549,7 +541,6 @@ func _restart_journey() -> void:
 	world_index = 0
 	world_history.clear()
 	_show_start()
-	_set_planet("ocean", 20261128)
 
 func _show_question() -> void:
 	current_question = questions[question_index % questions.size()]
@@ -578,16 +569,13 @@ func _load_saved_story() -> void:
 		var entry: Variant = saved[question_index_check]
 		if not entry is Dictionary or typeof(entry.get("title")) != TYPE_STRING:
 			return
-		if not entry.get("answers") is Array or entry["answers"].size() != DEFAULT_QUESTIONS[question_index_check]["answers"].size():
+		if not entry.get("answers") is Array:
 			return
-		for answer_index_check in entry["answers"].size():
-			var answer: Variant = entry["answers"][answer_index_check]
-			if not answer is Array or answer.size() != 4:
-				return
-			for value in answer:
-				if typeof(value) != TYPE_STRING:
-					return
-		loaded_questions[question_index_check] = entry
+		var question: Dictionary = DEFAULT_QUESTIONS[question_index_check].duplicate(true)
+		question["title"] = entry["title"]
+		if question_index_check == 3 and question["title"] == "As the ship nears a world, what do you hope to find?":
+			question["title"] = DEFAULT_QUESTIONS[3]["title"]
+		loaded_questions[question_index_check] = question
 	questions = loaded_questions
 
 func _open_story_editor() -> void:
@@ -627,16 +615,8 @@ func _open_story_editor() -> void:
 
 	for scene_index in questions.size():
 		var question: Dictionary = questions[scene_index]
-		_add_editor_caption(content, "SCENE %02d" % (scene_index + 1))
-		_add_editor_caption(content, "PROMPT")
+		_add_editor_caption(content, "PLAYER QUESTION %02d" % (scene_index + 1))
 		_add_editor_field(content, question["title"], 76, scene_index, -1, "title")
-		for answer_index in question["answers"].size():
-			var answer: Array = question["answers"][answer_index]
-			_add_editor_caption(content, "CHOICE %02d" % (answer_index + 1))
-			_add_editor_field(content, answer[0], 38, scene_index, answer_index, "choice")
-			if scene_index == questions.size() - 1:
-				_add_editor_caption(content, "RESULT")
-				_add_editor_field(content, answer[3], 58, scene_index, answer_index, "result")
 
 func _editor_button(label_text: String, button_position: Vector2, button_size: Vector2, action: Callable) -> Button:
 	var button := Button.new()
@@ -689,14 +669,7 @@ func _save_story_edits() -> void:
 	for item in editor_fields:
 		var value := (item["control"] as TextEdit).text.strip_edges().to_upper()
 		var scene_index: int = item["scene"]
-		if item["field"] == "title":
-			questions[scene_index]["title"] = value
-		else:
-			var answer_index: int = item["answer"]
-			if item["field"] == "choice":
-				questions[scene_index]["answers"][answer_index][0] = value.replace("\n", " ")
-			else:
-				questions[scene_index]["answers"][answer_index][3] = value
+		questions[scene_index]["title"] = value
 	var file := FileAccess.open("user://story.json", FileAccess.WRITE)
 	if file == null:
 		return
@@ -712,6 +685,9 @@ func _close_story_editor() -> void:
 	story_button.visible = true
 
 func _set_planet(kind: String, seed_value: int) -> void:
+	if not PLANET_VISUALS_ENABLED:
+		return
+	planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	get_node("PlanetView").visible = true
 	ship_display.visible = false
 	var holder := get_node("PlanetView/PlanetViewport/PlanetHolder")
