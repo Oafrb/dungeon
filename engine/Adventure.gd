@@ -2,6 +2,7 @@ extends Control
 
 const PIXELS := 100.0
 const PLANET_VISUALS_ENABLED := false
+enum Backdrop { NONE, ALARM, SCAN, SHIP, PLANET }
 const SHIPS := [
 	preload("res://Ships/ship_6.png"),
 	preload("res://Ships/ship_30.png"),
@@ -63,7 +64,6 @@ const LEGACY_QUESTION_TITLE_REPLACEMENTS := {
 }
 
 var question_index := -1
-var world_index := 0
 var questions: Array = []
 var current_planet: Control
 var current_planet_extent := 1.0
@@ -75,7 +75,7 @@ var ship_base_position := Vector2.ZERO
 var last_layout_size := Vector2.ZERO
 var alarm_light: Control
 var music_button: Button
-var alarm_active := false
+var active_backdrop := Backdrop.NONE
 var current_question: Dictionary
 var story_label: Label
 var choices: VBoxContainer
@@ -150,6 +150,7 @@ func _build_interface() -> void:
 	ship_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ship_display.visible = false
 	add_child(ship_display)
+	scan_display.visible = false
 	var status_panel := PanelContainer.new()
 	status_panel.name = "ShipStatus"
 	status_panel.anchor_left = 0.08
@@ -395,7 +396,7 @@ func _update_planet_viewport() -> void:
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		return
 	last_layout_size = screen_size
-	if alarm_active:
+	if active_backdrop == Backdrop.ALARM:
 		_update_alarm_brightness()
 	planet_viewport.size = Vector2i(
 		maxi(1, roundi(screen_size.x)),
@@ -432,9 +433,8 @@ func _type_button(button: Button, value: String) -> void:
 		await get_tree().create_timer(0.035).timeout
 
 func _show_start() -> void:
-	alarm_active = false
-	alarm_light.visible = false
-	ship_display.visible = false
+	_set_backdrop(Backdrop.SCAN)
+	ship_display.texture = null
 	story_label.text = ""
 	current_question = {}
 	ai_input.editable = false
@@ -477,7 +477,6 @@ func _on_ai_bridge_message(args: Array) -> void:
 			ai_input.clear()
 			world_history.append(str(message.get("word", "")))
 			if question_index == 2:
-				world_index += 1
 				_set_ship(ship_index)
 				var ship_reply := (str(message.get("meaning", "")) + " " + str(message.get("narration", ""))).strip_edges()
 				_type_text(story_label, "> " + ship_reply)
@@ -485,7 +484,6 @@ func _on_ai_bridge_message(args: Array) -> void:
 				_add_button("CONTINUE", _advance_question)
 				_update_ai_controls()
 				return
-			world_index += 1
 			var interpretation := str(message.get("meaning", ""))
 			var narration := str(message.get("narration", ""))
 			var reply_text := (interpretation + " " + narration).strip_edges()
@@ -594,7 +592,6 @@ func _start_journey() -> void:
 
 func _restart_journey() -> void:
 	question_index = -1
-	world_index = 0
 	world_history.clear()
 	_show_start()
 
@@ -603,10 +600,12 @@ func _show_question() -> void:
 	ai_pending_answer = ""
 	ai_input.clear()
 	ai_input_row.visible = ai_ready
-	alarm_active = question_index == 0
-	alarm_light.visible = alarm_active
-	if alarm_active:
-		_update_alarm_brightness()
+	if question_index == 0:
+		_set_backdrop(Backdrop.ALARM)
+	elif question_index == 1 or ship_display.texture == null:
+		_set_backdrop(Backdrop.SCAN)
+	else:
+		_set_backdrop(Backdrop.SHIP)
 	ai_input.editable = ai_ready
 	_type_text(story_label, "> " + current_question["title"])
 	_clear_choices()
@@ -634,8 +633,7 @@ func _load_saved_story() -> void:
 func _open_story_editor() -> void:
 	if is_instance_valid(editor_overlay):
 		return
-	alarm_active = false
-	alarm_light.visible = false
+	_set_backdrop(Backdrop.NONE)
 	restart_button.visible = false
 	story_button.visible = false
 	editor_fields.clear()
@@ -803,13 +801,20 @@ func _close_story_editor() -> void:
 	editor_overlay = null
 	restart_button.visible = true
 	story_button.visible = true
+	if question_index < 0:
+		_set_backdrop(Backdrop.SCAN)
+	elif question_index == 0:
+		_set_backdrop(Backdrop.ALARM)
+	elif ship_display.texture != null and question_index >= 2:
+		_set_backdrop(Backdrop.SHIP)
+	else:
+		_set_backdrop(Backdrop.SCAN)
 
 func _set_planet(kind: String, seed_value: int) -> void:
 	if not PLANET_VISUALS_ENABLED:
 		return
 	planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	get_node("PlanetView").visible = true
-	ship_display.visible = false
+	_set_backdrop(Backdrop.PLANET)
 	var holder := get_node("PlanetView/PlanetViewport/PlanetHolder")
 	if is_instance_valid(current_planet):
 		current_planet.queue_free()
@@ -824,12 +829,20 @@ func _set_planet(kind: String, seed_value: int) -> void:
 	_position_planet()
 
 func _set_ship(ship_index: int) -> void:
-	get_node("PlanetView").visible = false
 	ship_display.texture = SHIPS[ship_index]
 	ship_display.modulate = Color(0.48, 1.0, 0.72, 0.82)
 	ship_float_elapsed = 0.0
-	ship_display.visible = true
+	_set_backdrop(Backdrop.SHIP)
 	_position_ship()
+
+func _set_backdrop(backdrop: Backdrop) -> void:
+	active_backdrop = backdrop
+	alarm_light.visible = backdrop == Backdrop.ALARM
+	scan_display.visible = backdrop == Backdrop.SCAN
+	ship_display.visible = backdrop == Backdrop.SHIP
+	get_node("PlanetView").visible = backdrop == Backdrop.PLANET
+	if backdrop == Backdrop.ALARM:
+		_update_alarm_brightness()
 
 func _position_ship() -> void:
 	if not is_instance_valid(ship_display) or ship_display.texture == null:

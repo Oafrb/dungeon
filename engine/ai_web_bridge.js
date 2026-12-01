@@ -180,8 +180,9 @@ function unlockAlbumAudio() {
 function setupAlbumAudio() {
 	for (const player of audioPlayers) {
 		player.crossOrigin = "anonymous";
+		player.playsInline = true;
 		player.volume = 0;
-	player.addEventListener("timeupdate", () => {
+		player.addEventListener("timeupdate", () => {
 			if (!albumStarted || crossfadePending || player !== audioPlayers[activeSlot] || !Number.isFinite(player.duration)) return;
 			if (player.duration - player.currentTime <= CROSSFADE_SECONDS) beginCrossfade();
 		});
@@ -226,5 +227,4 @@ function setupAlbumAudio() {
 }
 
 window.waywardMusic = { start: unlockAlbumAudio };
-if (document.readyState === "complete") setupAlbumAudio();
-else window.addEventListener("load", setupAlbumAudio, { once: true });
+setupAlbumAudio();
