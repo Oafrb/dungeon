@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = 'wayward-9fc558259a5e.pck-9dc93a6a';
+const CACHE_VERSION = 'wayward-32b8a77b8709.pck-0debbad5';
 /** @type {string} */
 const CACHE_PREFIX = 'Wayward-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;

@@ -1,68 +1,87 @@
 extends Control
 
-var scan_elapsed := 0.0
+# The scanner draws onto a deliberately coarse, single-colour grid. The hull
+# is assembled from interrupted pixel traces so it reads like a weak sensor return.
+const GRID_WIDTH := 128
+const GRID_HEIGHT := 48
+const CYCLE_SECONDS := 8.0
+const SWEEP_SECONDS := 6.8
+const SCAN_COLOR := Color("#60917a")
+
+var elapsed := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _process(delta: float) -> void:
-	scan_elapsed = fmod(scan_elapsed + delta, 3.0)
+	elapsed = fmod(elapsed + delta, CYCLE_SECONDS)
 	queue_redraw()
 
 func _draw() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	var width := minf(size.x * 0.72, 420.0)
-	var height := width * 0.28
-	var left := (size.x - width) * 0.5
-	var top := minf(size.y * 0.15, size.x * 0.22)
-	var green := Color("#55ffad")
-	var dim_green := Color(0.2, 1.0, 0.62, 0.26)
-	var outline := PackedVector2Array([
-		_point(left, top, width, height, 0.03, 0.5),
-		_point(left, top, width, height, 0.16, 0.16),
-		_point(left, top, width, height, 0.77, 0.16),
-		_point(left, top, width, height, 0.97, 0.5),
-		_point(left, top, width, height, 0.77, 0.84),
-		_point(left, top, width, height, 0.16, 0.84),
-		_point(left, top, width, height, 0.03, 0.5),
-	])
-	_wire_polyline(outline, green)
+	var pixel_size := minf(size.x * 0.88 / GRID_WIDTH, size.y * 0.33 / GRID_HEIGHT)
+	var map_size := Vector2(GRID_WIDTH, GRID_HEIGHT) * pixel_size
+	var origin := Vector2((size.x - map_size.x) * 0.5, size.y * 0.12)
+	var progress := clampf(elapsed / SWEEP_SECONDS, 0.0, 1.0)
+	var scan_edge := progress * float(GRID_WIDTH)
 
-	# Decks and bulkheads create a cutaway view through the ship.
-	_wire(_point(left, top, width, height, 0.08, 0.5), _point(left, top, width, height, 0.93, 0.5), green)
-	_wire(_point(left, top, width, height, 0.17, 0.33), _point(left, top, width, height, 0.78, 0.33), dim_green)
-	_wire(_point(left, top, width, height, 0.17, 0.67), _point(left, top, width, height, 0.78, 0.67), dim_green)
-	for divider in [0.29, 0.47, 0.65, 0.81]:
-		_wire(_point(left, top, width, height, divider, 0.19), _point(left, top, width, height, divider, 0.81), dim_green)
+	# Side cutaway: nose and bridge at right, engine and service bay at left.
+	_trace([Vector2i(3, 23), Vector2i(10, 18), Vector2i(18, 12), Vector2i(106, 12), Vector2i(121, 20), Vector2i(125, 24), Vector2i(121, 28), Vector2i(106, 36), Vector2i(18, 36), Vector2i(10, 30), Vector2i(3, 25), Vector2i(3, 23)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(12, 18), Vector2i(12, 30)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(18, 24), Vector2i(118, 24)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(19, 13), Vector2i(19, 35)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(104, 13), Vector2i(104, 35)], scan_edge, origin, pixel_size)
 
-	# Engines, storage, computer core, and cockpit consoles.
-	for engine_offset in [0.39, 0.61]:
-		var engine_center := _point(left, top, width, height, 0.105, engine_offset)
-		draw_circle(engine_center, height * 0.055, Color(0.1, 1.0, 0.58, 0.12))
-		draw_arc(engine_center, height * 0.055, 0.0, TAU, 20, green, 1.0, false)
-	_wire(_point(left, top, width, height, 0.34, 0.4), _point(left, top, width, height, 0.42, 0.4), green)
-	_wire(_point(left, top, width, height, 0.42, 0.4), _point(left, top, width, height, 0.42, 0.6), green)
-	_wire(_point(left, top, width, height, 0.42, 0.6), _point(left, top, width, height, 0.34, 0.6), green)
-	_wire(_point(left, top, width, height, 0.34, 0.6), _point(left, top, width, height, 0.34, 0.4), green)
-	_wire(_point(left, top, width, height, 0.52, 0.4), _point(left, top, width, height, 0.60, 0.4), dim_green)
-	_wire(_point(left, top, width, height, 0.52, 0.6), _point(left, top, width, height, 0.60, 0.6), dim_green)
-	_wire(_point(left, top, width, height, 0.84, 0.35), _point(left, top, width, height, 0.92, 0.5), green)
-	_wire(_point(left, top, width, height, 0.84, 0.65), _point(left, top, width, height, 0.92, 0.5), green)
+	# Broken bulkheads and doorways divide the ship into readable spaces.
+	_trace([Vector2i(35, 13), Vector2i(35, 21), Vector2i(32, 24), Vector2i(35, 27), Vector2i(35, 35)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(55, 13), Vector2i(55, 20), Vector2i(52, 24), Vector2i(55, 28), Vector2i(55, 35)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(77, 13), Vector2i(77, 20), Vector2i(80, 24), Vector2i(77, 28), Vector2i(77, 35)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(91, 13), Vector2i(91, 21), Vector2i(94, 24), Vector2i(91, 27), Vector2i(91, 35)], scan_edge, origin, pixel_size)
 
-	# A slow, stepped scanline gives the wireframe a retro display feel.
-	var scan_y := top + fmod(scan_elapsed * height * 0.42, height)
-	draw_line(Vector2(left + width * 0.08, scan_y), Vector2(left + width * 0.91, scan_y), Color(0.28, 1.0, 0.68, 0.62), 1.0, false)
-	for node in [Vector2(0.29, 0.33), Vector2(0.47, 0.5), Vector2(0.65, 0.33), Vector2(0.81, 0.5)]:
-		draw_rect(Rect2(_point(left, top, width, height, node.x, node.y) - Vector2(1.5, 1.5), Vector2(3, 3)), green, true)
+	# Aft drive details, storage, bunks, a console, and the narrow bridge.
+	_trace([Vector2i(5, 21), Vector2i(15, 21), Vector2i(15, 27), Vector2i(5, 27)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(7, 20), Vector2i(7, 16), Vector2i(11, 18)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(7, 28), Vector2i(7, 32), Vector2i(11, 30)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(24, 17), Vector2i(31, 17), Vector2i(31, 21), Vector2i(24, 21), Vector2i(24, 17)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(23, 28), Vector2i(32, 28), Vector2i(32, 33), Vector2i(23, 33), Vector2i(23, 28)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(40, 16), Vector2i(50, 16), Vector2i(50, 20)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(40, 18), Vector2i(47, 18)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(40, 30), Vector2i(50, 30), Vector2i(50, 33)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(61, 16), Vector2i(71, 16), Vector2i(71, 20)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(61, 18), Vector2i(68, 18)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(61, 30), Vector2i(71, 30), Vector2i(71, 33)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(81, 17), Vector2i(87, 17), Vector2i(87, 21)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(82, 29), Vector2i(88, 29), Vector2i(88, 33)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(97, 16), Vector2i(101, 18), Vector2i(101, 22)], scan_edge, origin, pixel_size)
+	_trace([Vector2i(97, 32), Vector2i(101, 30), Vector2i(101, 26)], scan_edge, origin, pixel_size)
 
-func _point(left: float, top: float, width: float, height: float, x_ratio: float, y_ratio: float) -> Vector2:
-	return Vector2(roundf(left + width * x_ratio), roundf(top + height * y_ratio))
+	# Scattered returns make the scan feel incomplete and low-confidence.
+	for point in [Vector2i(22, 14), Vector2i(27, 24), Vector2i(30, 35), Vector2i(39, 25), Vector2i(45, 23), Vector2i(49, 34), Vector2i(58, 14), Vector2i(64, 25), Vector2i(72, 34), Vector2i(83, 23), Vector2i(89, 14), Vector2i(96, 34), Vector2i(108, 22), Vector2i(113, 27), Vector2i(117, 20)]:
+		_draw_pixel(point, scan_edge, origin, pixel_size, false)
 
-func _wire(from: Vector2, to: Vector2, color: Color) -> void:
-	draw_line(from, to, Color(color.r, color.g, color.b, 0.14), 4.0, false)
-	draw_line(from, to, color, 1.0, false)
+	# A single hard pixel cursor sweeps across and clears for a short interval.
+	if elapsed <= SWEEP_SECONDS:
+		var cursor_x := mini(GRID_WIDTH - 1, floori(scan_edge))
+		for y in range(8, 41, 2):
+			_draw_pixel(Vector2i(cursor_x, y), float(GRID_WIDTH), origin, pixel_size, true)
 
-func _wire_polyline(points: PackedVector2Array, color: Color) -> void:
-	draw_polyline(points, Color(color.r, color.g, color.b, 0.14), 5.0, false)
-	draw_polyline(points, color, 1.0, false)
+func _trace(points: Array[Vector2i], scan_edge: float, origin: Vector2, pixel_size: float) -> void:
+	for segment_index in range(points.size() - 1):
+		var start := points[segment_index]
+		var finish := points[segment_index + 1]
+		var steps := maxi(absi(finish.x - start.x), absi(finish.y - start.y))
+		for step in range(steps + 1):
+			var amount := 0.0 if steps == 0 else float(step) / float(steps)
+			var point := Vector2i(roundi(lerpf(start.x, finish.x, amount)), roundi(lerpf(start.y, finish.y, amount)))
+			if (point.x * 17 + point.y * 31 + segment_index * 7) % 11 == 0:
+				continue
+			_draw_pixel(point, scan_edge, origin, pixel_size, false)
+
+func _draw_pixel(point: Vector2i, scan_edge: float, origin: Vector2, pixel_size: float, solid: bool) -> void:
+	if point.x < 0 or point.x >= GRID_WIDTH or point.y < 0 or point.y >= GRID_HEIGHT or float(point.x) > scan_edge:
+		return
+	if not solid and (point.x * 13 + point.y * 19) % 7 == 0:
+		return
+	var rect := Rect2(origin + Vector2(point) * pixel_size, Vector2(pixel_size, pixel_size))
+	draw_rect(rect, SCAN_COLOR)

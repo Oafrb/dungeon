@@ -160,10 +160,8 @@ async function startAlbum(userGesture = false) {
 		activeTrack = 0;
 		setMusicGain(0, MUSIC_VOLUME, 3);
 		prepareNextTrack();
-		report("music", { state: "playing" });
 	} catch {
 		// Browsers that block autoplay will retry after the first player gesture.
-		report("music", { state: "blocked" });
 	} finally {
 		startPending = false;
 		if (gestureRetryPending && !albumStarted) {
@@ -226,5 +224,4 @@ function setupAlbumAudio() {
 	if (document.visibilityState === "visible") startAlbum();
 }
 
-window.waywardMusic = { start: unlockAlbumAudio };
 setupAlbumAudio();

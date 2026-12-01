@@ -4,7 +4,7 @@ Wayward is a mobile-first, question-led text adventure built with the original [
 
 ## Worlds and story
 
-The original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star resources remain in the project for future scenes, but are not displayed. A green wireframe cutaway scan and an Inventory button provide the current ship HUD. The opening now follows six questions: the alarm, the first check, the computer and remembered ship, reading encrypted files, a mission plan with an unnamed destination, then a number sequence. The AI selects the closest remembered-ship sprite from the ten included in `engine/Ships`. Solving `2, 4, 8, 16, __` with `32` reveals the computer log's 10,000-year timestamp; the player's AI identity remains secret.
+The original Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant, Layered Gas Giant, Ice World, Lava World, Asteroid, Black Hole, Galaxy, and Star resources remain in the project for future scenes, but are not displayed yet. The current scan is a sparse, one-colour pixel cutaway of the ship interior that reveals from left to right against a mostly black screen. Scene backdrops switch exclusively between scan, alarm, and remembered ship. The opening follows six questions: the alarm, the first check, the computer and remembered ship, reading encrypted files, a mission plan with an unnamed destination, then a number sequence. The AI selects the closest remembered-ship sprite from the ten included in `engine/Ships`. Solving `2, 4, 8, 16, __` with `32` reveals the computer log's 10,000-year timestamp; the player's AI identity remains secret.
 
 ## Groq story API
 
